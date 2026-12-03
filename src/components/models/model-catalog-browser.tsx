@@ -27,7 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { modelFilterQuery, normalizeCapabilities, type ModelDirectoryFilters } from "~/contracts/public/directory-filters";
-import { filterModelCatalogItems, sortModelCatalogItems } from "~/domain/directory/model-pricing";
+import { modelCatalogBrowserRules } from "~/view-models/directory-interactions";
 import { getLocaleByCode, type LocaleCode } from "~/i18n/locales";
 import type { ModelCatalogItemViewModel } from "~/view-models/models";
 import { modelTestIds as ids } from "./test-ids";
@@ -60,9 +60,9 @@ export function ModelCatalogBrowser({ items, locale }: { items: ModelCatalogItem
   const filters = useMemo(() => modelFilterQuery.read(new URLSearchParams(params.toString())), [params]);
   const families = [...new Set(items.map((item) => item.family))].sort();
   const capabilities = normalizeCapabilities(items.flatMap((item) => item.capabilities));
-  const filtered = sortModelCatalogItems(filterModelCatalogItems(items, filters), filters.sort);
+  const filtered = modelCatalogBrowserRules.sort(modelCatalogBrowserRules.filter(items, filters), filters.sort);
   const safeActiveIndex = Math.min(activeIndex, Math.max(0, filtered.length - 1));
-  const preview = draft ? filterModelCatalogItems(items, draft).length : filtered.length;
+  const preview = draft ? modelCatalogBrowserRules.filter(items, draft).length : filtered.length;
 
   useEffect(() => {
     window.clearTimeout(searchTimer.current);
@@ -487,7 +487,7 @@ export function ModelCatalogBrowser({ items, locale }: { items: ModelCatalogItem
       </DialogContent>}
     </Dialog>
     {items.length === 0 ? <section data-testid={ids.catalogGlobalEmpty} className="rounded-lg border border-dashed p-8 text-center"><h2 className="font-semibold">{t("empty.globalTitle")}</h2><p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">{t("empty.globalDesc")}</p></section>
-      : filtered.length === 0 ? <section data-testid={ids.catalogFilteredEmpty} className="rounded-lg border border-dashed p-8 text-center"><h2 className="font-semibold">{t("empty.filteredTitle")}</h2><p className="mt-2 text-xs text-muted-foreground">{active.map(([, label]) => label).join(" · ")}</p><div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-sm"><Button type="button" variant="outline" onClick={() => { setSearchDraft({ query, value: "" }); change({ q: "", family: "", cap: [], price: "", ctx: "", comparable: false }); }}>{t("empty.clear")}</Button>{filters.price && (() => { const count = filterModelCatalogItems(items, { ...filters, price: "" }).length; return count > 0 && <Button type="button" variant="outline" onClick={() => change({ price: "" })}>{f("emptyRemovePrice", { count })}</Button>; })()}{filters.comparable && (() => { const count = filterModelCatalogItems(items, { ...filters, comparable: false }).length; return count > 0 && <Button type="button" variant="outline" onClick={() => change({ comparable: false })}>{f("emptyIncludeNonComparable", { count })}</Button>; })()}{filters.q && <AppLink href={{ pathname: "/", query: { q: filters.q } }} locale={locale} className="text-focus">{t("empty.searchInSites", { query: filters.q })} →</AppLink>}</div></section>
+      : filtered.length === 0 ? <section data-testid={ids.catalogFilteredEmpty} className="rounded-lg border border-dashed p-8 text-center"><h2 className="font-semibold">{t("empty.filteredTitle")}</h2><p className="mt-2 text-xs text-muted-foreground">{active.map(([, label]) => label).join(" · ")}</p><div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-sm"><Button type="button" variant="outline" onClick={() => { setSearchDraft({ query, value: "" }); change({ q: "", family: "", cap: [], price: "", ctx: "", comparable: false }); }}>{t("empty.clear")}</Button>{filters.price && (() => { const count = modelCatalogBrowserRules.filter(items, { ...filters, price: "" }).length; return count > 0 && <Button type="button" variant="outline" onClick={() => change({ price: "" })}>{f("emptyRemovePrice", { count })}</Button>; })()}{filters.comparable && (() => { const count = modelCatalogBrowserRules.filter(items, { ...filters, comparable: false }).length; return count > 0 && <Button type="button" variant="outline" onClick={() => change({ comparable: false })}>{f("emptyIncludeNonComparable", { count })}</Button>; })()}{filters.q && <AppLink href={{ pathname: "/", query: { q: filters.q } }} locale={locale} className="text-focus">{t("empty.searchInSites", { query: filters.q })} →</AppLink>}</div></section>
       : <div className="overflow-hidden rounded-[10px] border bg-surface"><div className="hidden grid-cols-[minmax(0,2fr)_0.7fr_1fr_1fr_0.8fr_1fr_2rem] gap-x-3 border-b bg-surface-muted/40 px-3 py-2 text-[10px] font-medium tracking-wide text-muted-foreground uppercase sm:grid"><span>{t("columns.model")}</span><span>{t("columns.sites")}</span><span>{t("columns.input")}</span><span>{t("columns.output")}</span><span>{t("columns.context")}</span><span>{f("capabilities")}</span><span><span className="sr-only">{t("offers.expand")}</span></span></div>{filtered.map((item, index) => renderRow(item, index))}</div>}
     <p className="text-[10px] text-muted-foreground">{t("keyboardHint")}</p>
   </section>;

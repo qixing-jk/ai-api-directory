@@ -12,6 +12,7 @@ import {
   observationQueueStats,
   observationQueueSearchTerms,
 } from "~/db/schema/observations";
+import { adminAuditEvents } from "~/db/schema/audit";
 import { publishedProjectionRecords } from "~/db/schema/publishing";
 import { mapDirectoryProjectionPayload } from "~/server/db/mappers/public-projection";
 import {
@@ -341,6 +342,8 @@ export function createPostgresObservationStore<
           .for("update");
         if (!batch) throw new ObservationBatchNotFoundError();
         const review = resolveObservationReview(batch.review, command);
+        let directoryVersionBefore: number | null = null;
+        let priceHistoryVersionBefore: number | null = null;
         if (review.publication && !batch.review?.publication) {
           // Including the initial row in this transaction gives every publisher one lock.
           await tx
@@ -357,6 +360,7 @@ export function createPostgresObservationStore<
               ],
             });
           const [row] = await selectProjection(tx).for("update");
+          directoryVersionBefore = row?.version ?? null;
           const entries = await tx
             .select(selectEntries)
             .from(observationCandidates)
@@ -399,6 +403,7 @@ export function createPostgresObservationStore<
             .from(publishedProjectionRecords)
             .where(historyFilter)
             .for("update");
+          priceHistoryVersionBefore = historyRow?.version ?? null;
           const history = appendPublishedPriceHistory(
             entries as ObservationCandidateEntry[],
             projection.records,
@@ -424,6 +429,48 @@ export function createPostgresObservationStore<
             .update(observationBatches)
             .set({ review })
             .where(eq(observationBatches.batchId, command.batchId));
+
+          const [directoryAfter] = await selectProjection(tx);
+          const [priceHistoryAfter] = await tx
+            .select({ version: publishedProjectionRecords.sourceCheckpointVersion })
+            .from(publishedProjectionRecords)
+            .where(historyFilter);
+          if (directoryVersionBefore === null && !(review.publication && !batch.review?.publication))
+            directoryVersionBefore = directoryAfter?.version ?? null;
+          if (priceHistoryVersionBefore === null && !(review.publication && !batch.review?.publication))
+            priceHistoryVersionBefore = priceHistoryAfter?.version ?? null;
+          await tx.insert(adminAuditEvents).values({
+            actorType: "system",
+            commandId: `${command.batchId}:${review.status}:${review.publication ? "published" : "reviewed"}`,
+            objectFamily: "observation_batch",
+            objectId: command.batchId,
+            action: review.publication && !batch.review?.publication ? "published" : review.status,
+            previousState: {
+              status: batch.review?.status ?? "pending",
+              published: Boolean(batch.review?.publication),
+            },
+            nextState: {
+              status: review.status,
+              published: Boolean(review.publication),
+            },
+            metadata: {
+              caller: command.reviewer,
+              reason: command.reason,
+              projectionCheckpoints: {
+                directory: {
+                  policyVersion: directoryProjection.policyVersion,
+                  before: directoryVersionBefore,
+                  after: directoryAfter?.version ?? null,
+                },
+                priceHistory: {
+                  policyVersion: priceHistoryProjection.policyVersion,
+                  before: priceHistoryVersionBefore,
+                  after: priceHistoryAfter?.version ?? null,
+                },
+              },
+            },
+            createdAt: new Date(command.decidedAt),
+          });
         }
         return review;
       });

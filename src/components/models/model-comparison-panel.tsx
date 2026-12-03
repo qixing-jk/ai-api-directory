@@ -19,9 +19,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
-import type { PriceHistoryWindow } from "~/domain/directory/price-history";
 import { getLocaleByCode, type LocaleCode } from "~/i18n/locales";
-import type { ModelOfferSortMode } from "~/domain/directory/model-pricing";
+import type { ModelOfferSortMode, PriceHistoryWindow } from "~/view-models/directory-interactions";
 import type {
   ModelComparisonCurrencyViewModel,
   ModelOfferViewModel,

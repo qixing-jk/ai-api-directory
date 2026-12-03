@@ -27,6 +27,46 @@ afterEach(async () => {
 });
 
 describe("Postgres observation persistence", () => {
+  it("appends an audit event for each review transition with caller and projection checkpoint", async () => {
+    const client = new PGlite();
+    clients.push(client);
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: "drizzle" });
+    const store = createPostgresObservationStore(db);
+    const batchId = "27777777-7777-4777-8777-777777777777";
+    await store.appendBatch({ ...structuredClone(developmentObservationBatch), batchId });
+
+    await store.decide({
+      batchId,
+      decision: "reject",
+      reason: "Needs another review",
+      reviewer: "reviewer-123",
+      decidedAt: "2026-05-29T00:00:00.000Z",
+      publish: false,
+    });
+
+    const events = await client.query(
+      "SELECT command_id, object_family, object_id, action, previous_state, next_state, metadata FROM admin_audit_events WHERE object_id = $1",
+      [batchId],
+    );
+    expect(events.rows).toHaveLength(1);
+    expect(events.rows[0]).toMatchObject({
+      command_id: `${batchId}:rejected:reviewed`,
+      object_family: "observation_batch",
+      action: "rejected",
+      previous_state: { status: "pending", published: false },
+      next_state: { status: "rejected", published: false },
+      metadata: {
+        caller: "reviewer-123",
+        reason: "Needs another review",
+        projectionCheckpoints: expect.objectContaining({
+          directory: expect.objectContaining({ policyVersion: expect.any(String) }),
+          priceHistory: expect.objectContaining({ policyVersion: expect.any(String) }),
+        }),
+      },
+    });
+  }, 30000);
+
   it("filters, counts, sorts, paginates and reconciles in the storage query", async () => {
     const client = new PGlite();
     clients.push(client);
@@ -588,6 +628,12 @@ describe("Postgres observation persistence", () => {
         ({ metadata }) => metadata.batchId === secondId,
       )?.review,
     ).toBeNull();
+    expect(
+      await client.query(
+        "SELECT id FROM admin_audit_events WHERE object_id = $1",
+        [secondId],
+      ),
+    ).toMatchObject({ rows: [] });
     expect(await freshStore.readPublishedDirectory()).toMatchObject([
       { site: { slug: "cerebras" } },
     ]);
@@ -600,6 +646,22 @@ describe("Postgres observation persistence", () => {
         publication: { reviewer: "test-reviewer" },
       },
     );
+    const publicationAudit = await client.query(
+      "SELECT previous_state, next_state, metadata FROM admin_audit_events WHERE object_id = $1 AND action = 'published'",
+      [secondId],
+    );
+    expect(publicationAudit.rows).toHaveLength(1);
+    expect(publicationAudit.rows[0]).toMatchObject({
+      previous_state: { status: "pending", published: false },
+      next_state: { status: "approved", published: true },
+      metadata: {
+        caller: "test-reviewer",
+        projectionCheckpoints: {
+          directory: { before: 1, after: 2 },
+          priceHistory: { before: 0, after: 0 },
+        },
+      },
+    });
     expect(
       (await freshStore.readPublishedDirectory()).map(({ site }) => site.slug),
     ).toEqual(["cerebras", "mistral"]);

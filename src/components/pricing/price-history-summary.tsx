@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import type { LocaleCode } from "~/i18n/locales";
-import { priceHistoryChange, type PriceHistoryResult } from "~/domain/directory/price-history";
+import { priceHistoryPointChange, type PriceHistoryResult } from "~/view-models/directory-interactions";
 import { priceHistoryTestIds } from "./test-ids";
 
 export type PriceHistoryLabels = {
@@ -96,7 +96,7 @@ function HistoryTable({
   const changeLabel = (index: number, source: PriceHistoryResult["points"]) => {
     const previous = source[index - 1];
     const point = source[index]!;
-    const change = previous ? priceHistoryChange(previous.amount, point.amount) : undefined;
+    const change = previous ? priceHistoryPointChange(previous.amount, point.amount) : undefined;
     const percentChange = change?.percentChange;
     if (!change) return "—";
     if (change.direction === "flat") return labels.flat;

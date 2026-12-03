@@ -26,7 +26,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "~/compone
 import type { LocaleCode } from "~/i18n/locales";
 import type { DirectoryViewModel } from "~/view-models/directory";
 import { siteFilterQuery, normalizeCapabilities, type SiteDirectoryFilters } from "~/contracts/public/directory-filters";
-import { filterDirectorySites, sortDirectorySites } from "~/domain/directory/model-pricing";
+import { directoryBrowserRules } from "~/view-models/directory-interactions";
 import { DirectorySearch } from "./directory-search";
 import { AppLink } from "~/components/navigation/app-link";
 import { SiteCards, SiteComparison } from "./directory-results";
@@ -100,8 +100,8 @@ export function DirectoryBrowser({
   const category = filters.type;
   const hub = filters.hub;
   const view = filters.view;
-  const facets = useMemo(() => filterDirectorySites(model.sites, filters), [filters, model.sites]);
-  const sites = sortDirectorySites(facets, filters.sort);
+  const facets = useMemo(() => directoryBrowserRules.filter(model.sites, filters), [filters, model.sites]);
+  const sites = directoryBrowserRules.sort(facets, filters.sort);
   const active = [
     filters.q && { key: "q", label: filters.q },
     filters.type && { key: "type", label: t(`categories.${filters.type}`) },
@@ -118,7 +118,7 @@ export function DirectoryBrowser({
     }
   }, [filters, pathname]);
   const modelSearchHit = sites.length === 0 && Boolean(query.trim());
-  const withoutPriceCount = filters.price ? filterDirectorySites(model.sites, { ...filters, price: "" }).length : 0;
+  const withoutPriceCount = filters.price ? directoryBrowserRules.filter(model.sites, { ...filters, price: "" }).length : 0;
 
   function navigate(
     updates: Partial<Record<"q" | "type" | "hub" | "price" | "cap" | "sort" | "view", string>>,
@@ -368,7 +368,7 @@ export function DirectoryBrowser({
           <fieldset className="grid gap-2"><legend className="text-xs font-medium">{t("phase3.price")}</legend><div className="flex flex-wrap gap-2">{[["", t("phase3.allPrices")], ...(["free", "budget", "standard", "premium"] as const).map((value) => [value, t(`phase3.priceTiers.${value}`)])].map(([value, label]) => <Button key={value || "all"} type="button" className="h-9" size="sm" variant={draft.price === value ? "default" : "outline"} aria-pressed={draft.price === value} data-testid={ids.filterOptionFor("price", value || "all")} onClick={() => setDraft({ ...draft, price: value as SiteDirectoryFilters["price"] })}>{label}</Button>)}</div></fieldset>
           <fieldset className="grid gap-2"><legend className="text-xs font-medium">{t("phase3.capabilities")}</legend><p className="text-xs text-muted-foreground">{t("phase3.capHint")}</p><div className="flex flex-wrap gap-2">{normalizeCapabilities(model.sites.flatMap((site) => site.capabilities)).map((cap) => <Button key={cap} type="button" className="h-9" size="sm" variant={draft.cap.includes(cap) ? "default" : "outline"} aria-pressed={draft.cap.includes(cap)} data-testid={ids.filterOptionFor("cap", cap)} onClick={() => setDraft({ ...draft, cap: draft.cap.includes(cap) ? draft.cap.filter((value) => value !== cap) : normalizeCapabilities([...draft.cap, cap]) })}>{t.has(`modelCapabilities.${cap}`) ? t(`modelCapabilities.${cap}`) : cap}</Button>)}</div></fieldset>
           </div>
-          <div className="flex shrink-0 justify-between gap-2 border-t bg-surface py-3"><Button type="button" variant="outline" data-testid={ids.filterReset} onClick={() => setDraft({ ...draft, type: "", hub: "", price: "", cap: [] })}>{t("phase3.reset")}</Button><Button type="button" data-testid={ids.filterApply} onClick={() => { navigate({ type: draft.type, hub: draft.hub, price: draft.price, cap: draft.cap.join(","), sort: draft.sort }); setDrawerOpen(false); setDraft(null); }}>{t("phase3.apply", { count: filterDirectorySites(model.sites, draft).length })}</Button></div>
+          <div className="flex shrink-0 justify-between gap-2 border-t bg-surface py-3"><Button type="button" variant="outline" data-testid={ids.filterReset} onClick={() => setDraft({ ...draft, type: "", hub: "", price: "", cap: [] })}>{t("phase3.reset")}</Button><Button type="button" data-testid={ids.filterApply} onClick={() => { navigate({ type: draft.type, hub: draft.hub, price: draft.price, cap: draft.cap.join(","), sort: draft.sort }); setDrawerOpen(false); setDraft(null); }}>{t("phase3.apply", { count: directoryBrowserRules.filter(model.sites, draft).length })}</Button></div>
         </DialogContent>}
       </Dialog>
     </>
