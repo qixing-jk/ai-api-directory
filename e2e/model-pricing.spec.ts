@@ -527,6 +527,8 @@ test("model catalog and comparison routes render published fixture observations"
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.screenshot({ path: join(phase3, "model-import-dialog.png"), fullPage: true, animations: "disabled" });
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("main")).not.toHaveAttribute("aria-hidden", "true");
   await page.screenshot({ path: join(phase3, "model-comparison-reference-pricing.png"), fullPage: true, animations: "disabled" });
 
   await page.goto("/en/models/gpt-no-price");

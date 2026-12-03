@@ -72,7 +72,7 @@ export function QueueFilterBar({ filters, disabled, onChange, onReset }: {
           onChange({ q: search.trim() }, true);
         }}>
           <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
-          <Input ref={searchInput} className="pl-8 text-xs sm:text-sm" type="search" maxLength={200}
+          <Input ref={searchInput} className="pl-8 text-[11px] sm:text-sm" type="search" maxLength={200}
             data-testid={ids.searchInput} value={search} placeholder={t("searchPlaceholder")}
             aria-label={t("searchPlaceholder")} disabled={disabled}
             onChange={(event) => {
