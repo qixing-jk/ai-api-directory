@@ -23,18 +23,19 @@ vi.mock("~/components/navigation/app-link", () => ({
 const labels = {
   sites: "Sites",
   models: "Models",
+  compare: "Compare",
   navigation: "Primary navigation",
 };
 
 describe("PublicNav", () => {
-  it("keeps Sites current on the comparison route", () => {
+  it("marks Compare current on the comparison route", () => {
     navigation.pathname = "/compare";
     render(<PublicNav locale="en" labels={labels} />);
-    expect(screen.getByRole("link", { name: "Sites" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Compare" })).toHaveAttribute(
       "aria-current",
       "page",
     );
-    expect(screen.getByRole("link", { name: "Models" })).not.toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Sites" })).not.toHaveAttribute(
       "aria-current",
     );
   });
@@ -48,6 +49,23 @@ describe("PublicNav", () => {
     );
     expect(screen.getByRole("link", { name: "Sites" })).not.toHaveAttribute(
       "aria-current",
+    );
+  });
+
+  it("renders all three primary destinations on mobile too", () => {
+    navigation.pathname = "/";
+    render(<PublicNav locale="en" labels={labels} mobile />);
+    expect(screen.getByRole("link", { name: "Sites" })).toHaveAttribute(
+      "href",
+      "/en/",
+    );
+    expect(screen.getByRole("link", { name: "Models" })).toHaveAttribute(
+      "href",
+      "/en/models",
+    );
+    expect(screen.getByRole("link", { name: "Compare" })).toHaveAttribute(
+      "href",
+      "/en/compare",
     );
   });
 });

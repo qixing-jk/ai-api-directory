@@ -1,4 +1,4 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Columns3 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { AppLink } from "~/components/navigation/app-link";
@@ -21,67 +21,48 @@ import { BrandMark } from "./brand-mark";
 import { CopyControl } from "./copy-control";
 import { HubBadge, VerificationLabel } from "./site-badges";
 import { directoryCompareTestIds as compareIds } from "~/components/compare/test-ids";
-import { MAX_COMPARISON_SITES } from "~/contracts/public/site-comparison";
-import { cn } from "~/lib/cn";
 import { directoryTestIds as ids } from "./test-ids";
-
-export type DirectorySelection = {
-  selected: string[];
-  disabled: boolean;
-  describedBy?: string;
-  onToggle: (slug: string) => void;
-};
 
 type ResultsProps = {
   sites: DirectorySiteViewModel[];
   locale: LocaleCode;
   importActions?: Record<string, ReactNode>;
-  selection?: DirectorySelection;
 };
 
-function SelectionToggle({
+function CompareSiteLink({
   site,
-  selection,
+  locale,
+  compact = false,
 }: {
   site: DirectorySiteViewModel;
-  selection: DirectorySelection;
+  locale: LocaleCode;
+  compact?: boolean;
 }) {
-  const t = useTranslations("Directory.compare");
-  const checked = selection.selected.includes(site.slug);
-  const disabled = !checked && selection.disabled;
+  const t = useTranslations("Directory");
   return (
-    <label
-      className={cn(
-        "grid size-10 shrink-0 place-items-center rounded-md",
-        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
-      )}
-      title={disabled ? t("maxHint", { max: MAX_COMPARISON_SITES }) : undefined}
+    <AppLink
+      href={{ pathname: "/compare", query: { sites: site.slug } }}
+      locale={locale}
+      data-testid={compareIds.addSite(site.slug)}
+      className={
+        compact
+          ? "inline-flex min-h-8 items-center gap-1 text-xs font-medium text-focus hover:underline"
+          : "inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium text-focus hover:bg-surface-muted"
+      }
     >
-      <input
-        type="checkbox"
-        data-testid={compareIds.selection(site.slug)}
-        checked={checked}
-        disabled={disabled}
-        aria-describedby={selection.describedBy}
-        aria-label={
-          checked
-            ? t("deselectSite", { name: site.name })
-            : t("selectSite", { name: site.name })
-        }
-        onChange={() => selection.onToggle(site.slug)}
-        className="size-[18px] cursor-pointer accent-[var(--primary)] disabled:cursor-not-allowed"
-      />
-    </label>
+      <Columns3 className="size-3.5" aria-hidden="true" />
+      {t("compareSite")}
+    </AppLink>
   );
 }
 
 const columns = [
   { key: "service", width: "w-[16%]" },
-  { key: "api", width: "w-[33%]" },
+  { key: "api", width: "w-[27%]" },
   { key: "compatibility", width: "w-[13%]" },
   { key: "verification", width: "w-[17%]" },
   { key: "updated", width: "w-[8%]" },
-  { key: "action", width: "w-[13%]" },
+  { key: "action", width: "w-[19%]" },
 ] as const;
 
 function SiteName({
@@ -144,7 +125,7 @@ function SiteImportLink({
   );
 }
 
-export function SiteCards({ sites, locale, importActions, selection }: ResultsProps) {
+export function SiteCards({ sites, locale, importActions }: ResultsProps) {
   const t = useTranslations("Directory");
   const formattingLocale = getLocaleByCode(locale)?.formattingLocale ?? locale;
   return (
@@ -155,16 +136,11 @@ export function SiteCards({ sites, locale, importActions, selection }: ResultsPr
       {sites.map((site) => (
         <li key={site.slug} data-testid={ids.row} className="min-w-0">
           <Card
-            className={cn(
-              "h-full gap-4 transition-[background-color,border-color,box-shadow,translate] duration-200 hover:border-border-strong hover:bg-surface-elevated hover:shadow-sm motion-safe:hover:-translate-y-0.5",
-              selection?.selected.includes(site.slug) &&
-                "border-brand/40 bg-brand/[0.035] hover:border-brand/50",
-            )}
+            className="h-full gap-4 transition-[background-color,border-color,box-shadow,translate] duration-200 hover:border-border-strong hover:bg-surface-elevated hover:shadow-sm motion-safe:hover:-translate-y-0.5"
           >
             <CardHeader className="flex items-center gap-3">
               <BrandMark slug={site.slug} name={site.name} />
               <SiteName site={site} locale={locale} card />
-              {selection && <SelectionToggle site={site} selection={selection} />}
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-3.5">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
@@ -187,9 +163,12 @@ export function SiteCards({ sites, locale, importActions, selection }: ResultsPr
                     {site.updatedDate}
                   </time>
                 </div>
-                {importActions?.[site.slug] ?? (
-                  <SiteImportLink site={site} locale={locale} />
-                )}
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  <CompareSiteLink site={site} locale={locale} />
+                  {importActions?.[site.slug] ?? (
+                    <SiteImportLink site={site} locale={locale} />
+                  )}
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -199,28 +178,19 @@ export function SiteCards({ sites, locale, importActions, selection }: ResultsPr
   );
 }
 
-export function SiteComparison({ sites, locale, importActions, selection }: ResultsProps) {
+export function SiteComparison({ sites, locale, importActions }: ResultsProps) {
   const t = useTranslations("Directory");
   return (
     <div className="overflow-hidden rounded-[10px] border bg-surface shadow-xs">
-      <Table
-        className={cn("table-fixed", selection ? "min-w-[72rem]" : "min-w-[69rem]")}
-        data-testid={ids.results}
-      >
+      <Table className="table-fixed min-w-[69rem]" data-testid={ids.results}>
         <TableCaption className="sr-only">{t("view.table")}</TableCaption>
         <colgroup>
-          {selection && <col className="w-11" />}
           {columns.map(({ key, width }) => (
             <col key={key} className={width} />
           ))}
         </colgroup>
         <TableHeader className="bg-surface-muted/60">
           <TableRow>
-            {selection && (
-              <TableHead scope="col" className="w-11 pl-3">
-                <span className="sr-only">{t("compare.region")}</span>
-              </TableHead>
-            )}
             {columns.map(({ key }) => (
               <TableHead
                 key={key}
@@ -235,11 +205,6 @@ export function SiteComparison({ sites, locale, importActions, selection }: Resu
         <TableBody>
           {sites.map((site) => (
             <TableRow key={site.slug} data-testid={ids.row} className="h-14">
-              {selection && (
-                <TableCell className="w-11 pl-3">
-                  <SelectionToggle site={site} selection={selection} />
-                </TableCell>
-              )}
               <TableCell className="px-3 pl-4">
                 <div className="flex items-center gap-2.5">
                   <BrandMark
@@ -280,10 +245,13 @@ export function SiteComparison({ sites, locale, importActions, selection }: Resu
                   {site.updatedDate}
                 </time>
               </TableCell>
-              <TableCell className="px-3 pr-4 text-right">
-                {importActions?.[site.slug] ?? (
-                  <SiteImportLink site={site} locale={locale} />
-                )}
+              <TableCell className="px-3 pr-4">
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  <CompareSiteLink site={site} locale={locale} compact />
+                  {importActions?.[site.slug] ?? (
+                    <SiteImportLink site={site} locale={locale} />
+                  )}
+                </div>
               </TableCell>
             </TableRow>
           ))}

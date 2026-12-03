@@ -16,7 +16,8 @@
     "registry": "公开目录",
     "sites": "站点",
     "models": "模型",
-    "primaryNavigation": "主导航"
+    "primaryNavigation": "主导航",
+    "compare": "对比"
   },
   "PublicHome": {
     "eyebrow": "公开 API 目录 · 支持 All API Hub 导出",
@@ -70,8 +71,14 @@
       "return": "如有提示，请允许访问此目录站点，再返回此处重新检查。快捷导入还需扩展版本支持与服务开放。",
       "confirm": "打开导入确认界面，检查站点信息后保存书签。任何凭证均只在扩展中自行填写。"
     },
-    "copy": { "json": "复制导入 JSON", "address": "复制地址" },
-    "copied": { "json": "已复制导入 JSON", "address": "已复制地址" },
+    "copy": {
+      "json": "复制导入 JSON",
+      "address": "复制地址"
+    },
+    "copied": {
+      "json": "已复制导入 JSON",
+      "address": "已复制地址"
+    },
     "manualCopyHint": "自动复制受限，请按 Ctrl/Cmd + C 手动复制已选中的文本，或直接下载 JSON 文件。",
     "offlineHint": "文件仅包含公开站点信息，不含任何凭证。请使用支持目录导入的 All API Hub 版本，并在扩展中检查条目后再保存。",
     "previewJson": "检查导入 JSON 内容",
@@ -166,7 +173,11 @@
     "downloadJson": "下载单站导入 JSON",
     "search": "搜索站点",
     "searchPlaceholder": "搜索站点名称、域名或 API 地址",
-    "view": { "label": "目录视图", "grid": "卡片", "table": "表格" },
+    "view": {
+      "label": "目录视图",
+      "grid": "卡片",
+      "table": "表格"
+    },
     "columns": {
       "service": "服务",
       "api": "API 基础地址",
@@ -175,7 +186,10 @@
       "updated": "更新时间",
       "action": "操作"
     },
-    "copyBrief": { "action": "复制", "done": "已复制" },
+    "copyBrief": {
+      "action": "复制",
+      "done": "已复制"
+    },
     "manualAddressHint": "请按 Ctrl/Cmd + C 复制选中的地址。",
     "category": "业务分类",
     "compatibility": "All API Hub 兼容状态",
@@ -188,12 +202,34 @@
     "emptyDescription": "当前条件未匹配到已发布站点，请更换关键词或清除筛选。",
     "searchModels": "去模型比价中搜索「{query}」",
     "phase3": {
-      "region": "筛选与排序站点", "filters": "筛选", "drawerDescription": "按业务分类、Hub 兼容度、起价与模型能力筛选公开站点。",
-      "price": "可比美元起价", "allPrices": "全部价格", "capabilities": "模型能力", "capHint": "站点需同时支持所有已选能力。",
-      "stalePrice": "起价观测超过 90 天", "referencePrice": "含不可直接比较的参考报价",
-      "sort": "排序", "clearAll": "清除全部", "reset": "重置", "apply": "{count, plural, one {查看 # 个站点} other {查看 # 个站点}}", "count": "显示 {filtered} / 共 {total} 个已发布站点", "emptyRemovePrice": "移除价格区间限制（{count} 个匹配结果）",
-      "priceTiers": { "free": "免费 ($0)", "budget": "经济 ≤ $0.50/1M", "standard": "$0.50–$2/1M", "premium": "高于 $2/1M" },
-      "sorts": { "recommended": "默认推荐", "updated_desc": "最近更新", "price_asc": "最低可比起价", "models_desc": "模型数量最多", "hub_desc": "Hub 兼容优先" }
+      "region": "筛选与排序站点",
+      "filters": "筛选",
+      "drawerDescription": "按业务分类、Hub 兼容度、起价与模型能力筛选公开站点。",
+      "price": "可比美元起价",
+      "allPrices": "全部价格",
+      "capabilities": "模型能力",
+      "capHint": "站点需同时支持所有已选能力。",
+      "stalePrice": "起价观测超过 90 天",
+      "referencePrice": "含不可直接比较的参考报价",
+      "sort": "排序",
+      "clearAll": "清除全部",
+      "reset": "重置",
+      "apply": "{count, plural, one {查看 # 个站点} other {查看 # 个站点}}",
+      "count": "显示 {filtered} / 共 {total} 个已发布站点",
+      "emptyRemovePrice": "移除价格区间限制（{count} 个匹配结果）",
+      "priceTiers": {
+        "free": "免费 ($0)",
+        "budget": "经济 ≤ $0.50/1M",
+        "standard": "$0.50–$2/1M",
+        "premium": "高于 $2/1M"
+      },
+      "sorts": {
+        "recommended": "默认推荐",
+        "updated_desc": "最近更新",
+        "price_asc": "最低可比起价",
+        "models_desc": "模型数量最多",
+        "hub_desc": "Hub 兼容优先"
+      }
     },
     "initializingTitle": "目录正在初始化",
     "initializingDescription": "目前暂无已审核发布的公开站点数据。",
@@ -229,7 +265,8 @@
       "siliconflow": "硅基流动中国平台，提供模型推理服务与 OpenAI 兼容 API。",
       "groq": "GroqCloud 模型推理服务，提供官方文档列出的 OpenAI 兼容端点。",
       "together-ai": "Together AI 的托管模型推理服务，支持 OpenAI 客户端兼容接口。"
-    }
+    },
+    "compareSite": "对比此站"
   },
   "PriceHistory": {
     "available": "价格趋势",
@@ -255,14 +292,14 @@
     "30d": "30 天",
     "90d": "90 天",
     "all": "全部",
-    "accumulating": "已发布价格历史正在积累。"
-    ,"inputMetric": "输入价格"
-    ,"outputMetric": "输出价格"
-    ,"requestMetric": "请求价格"
-    ,"change": "变化"
-    ,"evidence": "证据"
-    ,"rangeSummary": "区间 {min}–{max}"
-    ,"sampling": "观测数据已抽样"
+    "accumulating": "已发布价格历史正在积累。",
+    "inputMetric": "输入价格",
+    "outputMetric": "输出价格",
+    "requestMetric": "请求价格",
+    "change": "变化",
+    "evidence": "证据",
+    "rangeSummary": "区间 {min}–{max}",
+    "sampling": "观测数据已抽样"
   },
   "Common": {
     "close": "关闭"
@@ -273,10 +310,82 @@
     "shellTitle": "AI API Directory 管理后台",
     "shellOnly": "仅外壳",
     "notReady": "后台认证、权限、内容编辑、审核和发布工作流将在后续规格中实现。",
-    "auth": {"title":"管理员身份验证","verified":"已验证","subtitle":"请输入管理口令以进入候选审核队列。","tokenLabel":"访问口令（Token）","tokenPlaceholder":"粘贴访问口令","showToken":"显示口令","hideToken":"隐藏口令","submit":"验证并进入工作台","submitting":"正在验证…","invalidToken":"访问口令无效，请核对后重试。","serverUnconfiguredTitle":"当前环境尚未启用管理口令登录","serverUnconfiguredDesc":"服务端尚未配置管理员访问密钥，请联系部署维护者完成配置后再刷新此页。","recheck":"重新检查状态","checking":"正在检查…","networkError":"验证服务暂时不可用，请稍后重试。","sessionExpired":"登录状态已过期，请重新验证访问口令以继续审核。","logout":"退出登录"},
-    "queue": {"title":"候选站点审核队列","subtitle":"审核来自扩展提交的公开观测批次，确认零密钥合规后发布至公开目录。","refresh":"刷新队列","loading":"正在加载","pending":"待审核","approved":"已通过","rejected":"已驳回","sourceLabel":"来源","domainLabel":"站点域名","endpointsLabel":"端点","siteTypeLabel":"站点类型","submittedAtLabel":"提交时间","zeroSecretPass":"零密钥校验通过","zeroSecretReason":"零密钥校验通过","zeroSecretFail":"检测到疑似敏感字段，禁止发布","approve":"通过并发布","approving":"正在发布…","reject":"驳回（附原因）","approveSuccess":"已通过并发布：{domain}","rejectSuccess":"已驳回：{domain}","conflictNotice":"该候选批次状态已变更，列表已同步为最新状态。","actionFailed":"提交审核结果失败，当前批次状态未变更，请稍后重试。","noSecretHint":"存在未通过零密钥校验的字段，无法发布。","unknownDomain":"域名未知","contents":"{sites} 站点 · {endpoints} 端点 · {models} 模型 · {prices} 价格","riskItems":"{count} 项风险待审"},
-    "rejectDialog": {"title":"驳回候选批次","description":"请说明驳回 {domain} 的原因。","presetsLabel":"常用原因","presets":["信息不完整","非公开可用站点","端点无效或不可达","疑似包含敏感信息","重复提交"],"reasonLabel":"驳回原因","reasonPlaceholder":"填写需要关注的问题","reasonRequired":"请填写驳回原因","confirm":"确认驳回","submitting":"正在驳回…","cancel":"取消"},
-    "empty": {"pendingTitle":"暂无待审核的候选批次","pendingDesc":"来自 All API Hub 扩展的新提交会显示在这里。","approvedTitle":"暂无已通过的记录","approvedDesc":"审核通过的批次会归档在此处。","rejectedTitle":"暂无已驳回的记录","rejectedDesc":"审核驳回的批次会归档在此处。","backToPending":"查看待审核队列","filteredTitle":"没有符合当前筛选条件的批次","filteredDesc":"当前状态共有 {total} 条记录，请调整关键词或清除筛选条件。"},
+    "auth": {
+      "title": "管理员身份验证",
+      "verified": "已验证",
+      "subtitle": "请输入管理口令以进入候选审核队列。",
+      "tokenLabel": "访问口令（Token）",
+      "tokenPlaceholder": "粘贴访问口令",
+      "showToken": "显示口令",
+      "hideToken": "隐藏口令",
+      "submit": "验证并进入工作台",
+      "submitting": "正在验证…",
+      "invalidToken": "访问口令无效，请核对后重试。",
+      "serverUnconfiguredTitle": "当前环境尚未启用管理口令登录",
+      "serverUnconfiguredDesc": "服务端尚未配置管理员访问密钥，请联系部署维护者完成配置后再刷新此页。",
+      "recheck": "重新检查状态",
+      "checking": "正在检查…",
+      "networkError": "验证服务暂时不可用，请稍后重试。",
+      "sessionExpired": "登录状态已过期，请重新验证访问口令以继续审核。",
+      "logout": "退出登录"
+    },
+    "queue": {
+      "title": "候选站点审核队列",
+      "subtitle": "审核来自扩展提交的公开观测批次，确认零密钥合规后发布至公开目录。",
+      "refresh": "刷新队列",
+      "loading": "正在加载",
+      "pending": "待审核",
+      "approved": "已通过",
+      "rejected": "已驳回",
+      "sourceLabel": "来源",
+      "domainLabel": "站点域名",
+      "endpointsLabel": "端点",
+      "siteTypeLabel": "站点类型",
+      "submittedAtLabel": "提交时间",
+      "zeroSecretPass": "零密钥校验通过",
+      "zeroSecretReason": "零密钥校验通过",
+      "zeroSecretFail": "检测到疑似敏感字段，禁止发布",
+      "approve": "通过并发布",
+      "approving": "正在发布…",
+      "reject": "驳回（附原因）",
+      "approveSuccess": "已通过并发布：{domain}",
+      "rejectSuccess": "已驳回：{domain}",
+      "conflictNotice": "该候选批次状态已变更，列表已同步为最新状态。",
+      "actionFailed": "提交审核结果失败，当前批次状态未变更，请稍后重试。",
+      "noSecretHint": "存在未通过零密钥校验的字段，无法发布。",
+      "unknownDomain": "域名未知",
+      "contents": "{sites} 站点 · {endpoints} 端点 · {models} 模型 · {prices} 价格",
+      "riskItems": "{count} 项风险待审"
+    },
+    "rejectDialog": {
+      "title": "驳回候选批次",
+      "description": "请说明驳回 {domain} 的原因。",
+      "presetsLabel": "常用原因",
+      "presets": [
+        "信息不完整",
+        "非公开可用站点",
+        "端点无效或不可达",
+        "疑似包含敏感信息",
+        "重复提交"
+      ],
+      "reasonLabel": "驳回原因",
+      "reasonPlaceholder": "填写需要关注的问题",
+      "reasonRequired": "请填写驳回原因",
+      "confirm": "确认驳回",
+      "submitting": "正在驳回…",
+      "cancel": "取消"
+    },
+    "empty": {
+      "pendingTitle": "暂无待审核的候选批次",
+      "pendingDesc": "来自 All API Hub 扩展的新提交会显示在这里。",
+      "approvedTitle": "暂无已通过的记录",
+      "approvedDesc": "审核通过的批次会归档在此处。",
+      "rejectedTitle": "暂无已驳回的记录",
+      "rejectedDesc": "审核驳回的批次会归档在此处。",
+      "backToPending": "查看待审核队列",
+      "filteredTitle": "没有符合当前筛选条件的批次",
+      "filteredDesc": "当前状态共有 {total} 条记录，请调整关键词或清除筛选条件。"
+    },
     "filters": {
       "searchPlaceholder": "域名 / 站点 / 批次",
       "kindLabel": "候选类型",
@@ -451,8 +560,14 @@
       "comparisonTitle": "{model} API 价格对比 | AI API Directory",
       "comparisonDescription": "查看已发布站点的 {model} API 价格、计费单位和观测时间。",
       "offer": {
-        "input": { "name": "{model} 在 {site} 的输入价格", "unit": "每 100 万 token（输入）" },
-        "output": { "name": "{model} 在 {site} 的输出价格", "unit": "每 100 万 token（输出）" }
+        "input": {
+          "name": "{model} 在 {site} 的输入价格",
+          "unit": "每 100 万 token（输入）"
+        },
+        "output": {
+          "name": "{model} 在 {site} 的输出价格",
+          "unit": "每 100 万 token（输出）"
+        }
       }
     },
     "count": "共 {count} 个已发布模型",
@@ -465,22 +580,132 @@
     "copyRouteId": "复制路由 ID",
     "copiedRouteId": "已复制路由 ID",
     "notComparable": "暂不可直接比价",
-    "sort": { "label": "排序方式", "sites": "站点数量最多", "input": "最低输入价", "context": "最大上下文", "observed": "最近观测" },
-    "filters": {
-      "regionLabel": "筛选与排序模型", "drawerButton": "筛选", "drawerDescription": "按系列、能力、输入价格、上下文与可比性筛选模型。",
-      "family": "模型系列", "all": "全部", "allFamilies": "全部系列", "allPrices": "全部价格", "allContexts": "全部上下文", "capabilities": "模型能力", "price": "输入价格（可比 USD）",
-      "context": "上下文窗口", "sort": "排序", "clearAll": "清除全部", "reset": "重置", "apply": "查看 {count} 个模型", "emptyRemovePrice": "移除价格区间限制（{count} 个）", "emptyIncludeNonComparable": "包含非可比与无公开价模型（{count} 个）",
-      "count": "显示 {filtered} / 共 {total} 个模型", "andHint": "模型需同时具备所有已选能力。",
-      "removeFilter": "移除筛选：{value}",
-      "priceTiers": { "free": "免费 ($0)", "budget": "经济 ≤ $0.50/1M", "standard": "$0.50–$2/1M", "premium": "高于 $2/1M" },
-      "contexts": { "lt_32k": "< 32K", "gte_32k": "≥ 32K", "gte_128k": "≥ 128K", "gte_1m": "≥ 1M" }
+    "sort": {
+      "label": "排序方式",
+      "sites": "站点数量最多",
+      "input": "最低输入价",
+      "context": "最大上下文",
+      "observed": "最近观测"
     },
-    "columns": { "model": "模型", "sites": "站点数", "input": "输入价格 / 100 万", "output": "输出价格 / 100 万", "outputContext": "输出价格 / 上下文", "context": "上下文窗口" },
-    "extraCurrencies": "另有币种报价：{currencies}", "contextTokens": "Token",
+    "filters": {
+      "regionLabel": "筛选与排序模型",
+      "drawerButton": "筛选",
+      "drawerDescription": "按系列、能力、输入价格、上下文与可比性筛选模型。",
+      "family": "模型系列",
+      "all": "全部",
+      "allFamilies": "全部系列",
+      "allPrices": "全部价格",
+      "allContexts": "全部上下文",
+      "capabilities": "模型能力",
+      "price": "输入价格（可比 USD）",
+      "context": "上下文窗口",
+      "sort": "排序",
+      "clearAll": "清除全部",
+      "reset": "重置",
+      "apply": "查看 {count} 个模型",
+      "emptyRemovePrice": "移除价格区间限制（{count} 个）",
+      "emptyIncludeNonComparable": "包含非可比与无公开价模型（{count} 个）",
+      "count": "显示 {filtered} / 共 {total} 个模型",
+      "andHint": "模型需同时具备所有已选能力。",
+      "removeFilter": "移除筛选：{value}",
+      "priceTiers": {
+        "free": "免费 ($0)",
+        "budget": "经济 ≤ $0.50/1M",
+        "standard": "$0.50–$2/1M",
+        "premium": "高于 $2/1M"
+      },
+      "contexts": {
+        "lt_32k": "< 32K",
+        "gte_32k": "≥ 32K",
+        "gte_128k": "≥ 128K",
+        "gte_1m": "≥ 1M"
+      }
+    },
+    "columns": {
+      "model": "模型",
+      "sites": "站点数",
+      "input": "输入价格 / 100 万",
+      "output": "输出价格 / 100 万",
+      "outputContext": "输出价格 / 上下文",
+      "context": "上下文窗口"
+    },
+    "extraCurrencies": "另有币种报价：{currencies}",
+    "contextTokens": "Token",
     "comparableOfferCount": "{count} 条可比报价",
     "directory": "站点目录",
-    "compare": {"comparableSection": "可直接比价（每 100 万 Token）", "unitLabel": "每 100 万 Token", "referenceSection": "其他计费方式与无公开价格（不可直接比价）", "currencyAll": "全部币种", "lowestInput": "最低输入价", "lowestOutput": "最低输出价", "comparableSites": "可比站点", "additionalCurrencies": "其他币种报价：{currencies}", "siteColumn": "站点", "billingColumn": "计费与证据", "actionColumn": "操作", "notComparable": "不可直接比价", "lowest": "最低", "lowestStale": "最低 · 观测较旧", "lowestRecent": "近期最低", "allOutdatedNotice": "当前所有可比价格观测均已超过 90 天，使用前请在站点控制台核对最新费率。", "sort": {"label": "排序方式", "input": "输入价格", "output": "输出价格", "blended": "综合参考价", "observed": "最近观测"}, "latestObservation": "最近观测", "singleSiteNotice": "目前仅有 1 个已发布站点收录此模型。", "allNonComparableNotice": "已发布报价计费方式不统一或暂无公开 Token 价格，暂不支持直接排序。", "staleAging": ">30 天", "staleOutdated": "较久未更新（>90 天）", "details": "站点详情", "exportToHub": "导出到 Hub"},
-    "empty": {"globalTitle": "暂无已发布的模型价格", "globalDesc": "公开站点目录已就绪；当站点模型与价格观测审核发布后，将在此开放按模型比价。", "browseSites": "浏览已发布站点", "filteredTitle": "没有符合当前条件的模型", "clear": "清除筛选", "searchInSites": "在站点目录中搜索「{query}」", "notFoundTitle": "未找到该模型", "notFoundDesc": "该模型标识不存在，或目前尚未有已审核发布的站点观测记录。", "allModels": "查看全部模型"}
+    "compare": {
+      "comparableSection": "可直接比价（每 100 万 Token）",
+      "unitLabel": "每 100 万 Token",
+      "referenceSection": "其他计费方式与无公开价格（不可直接比价）",
+      "currencyAll": "全部币种",
+      "lowestInput": "最低输入价",
+      "lowestOutput": "最低输出价",
+      "comparableSites": "可比站点",
+      "additionalCurrencies": "其他币种报价：{currencies}",
+      "siteColumn": "站点",
+      "billingColumn": "计费与证据",
+      "actionColumn": "操作",
+      "notComparable": "不可直接比价",
+      "lowest": "最低",
+      "lowestStale": "最低 · 观测较旧",
+      "lowestRecent": "近期最低",
+      "allOutdatedNotice": "当前所有可比价格观测均已超过 90 天，使用前请在站点控制台核对最新费率。",
+      "sort": {
+        "label": "排序方式",
+        "input": "输入价格",
+        "output": "输出价格",
+        "blended": "综合参考价",
+        "observed": "最近观测"
+      },
+      "latestObservation": "最近观测",
+      "singleSiteNotice": "目前仅有 1 个已发布站点收录此模型。",
+      "allNonComparableNotice": "已发布报价计费方式不统一或暂无公开 Token 价格，暂不支持直接排序。",
+      "staleAging": ">30 天",
+      "staleOutdated": "较久未更新（>90 天）",
+      "details": "站点详情",
+      "exportToHub": "导出到 Hub",
+      "eyebrow": "单模型比价",
+      "catalogLink": "模型目录",
+      "historyWindow": "历史区间",
+      "currency": "币种",
+      "hiddenCurrency": "当前仅显示 {currency} 报价，另有 {count} 条 {currencies} 报价被隐藏。",
+      "showAllCurrencies": "切换至全部币种",
+      "offersTitle": "各站报价",
+      "instantHint": "切换即时生效 · URL 完整保留排序与币种",
+      "routeColumn": "路由 ID",
+      "inputColumn": "输入 / 1M",
+      "outputColumn": "输出 / 1M",
+      "trendColumn": "价格趋势",
+      "listedCurrency": "按标价币种显示",
+      "observationCount": "{count} 条报价",
+      "noConversion": "每 100 万 Token · 未做汇率换算",
+      "observations": "观测明细",
+      "hideObservations": "收起观测明细"
+    },
+    "empty": {
+      "globalTitle": "暂无已发布的模型价格",
+      "globalDesc": "公开站点目录已就绪；当站点模型与价格观测审核发布后，将在此开放按模型比价。",
+      "browseSites": "浏览已发布站点",
+      "filteredTitle": "没有符合当前条件的模型",
+      "clear": "清除筛选",
+      "searchInSites": "在站点目录中搜索「{query}」",
+      "notFoundTitle": "未找到该模型",
+      "notFoundDesc": "该模型标识不存在，或目前尚未有已审核发布的站点观测记录。",
+      "allModels": "查看全部模型"
+    },
+    "reason": {
+      "per_request": "按请求计费",
+      "non_standard": "非标准计费",
+      "no_public_price": "暂无公开价格"
+    },
+    "offers": {
+      "title": "各站报价",
+      "expand": "展开各站报价",
+      "collapse": "收起各站报价",
+      "openWorkspace": "在对比工作区查看",
+      "empty": "该模型暂无可直接比价的 Token 报价。"
+    },
+    "keyboardHint": "按 / 或 ⌘K 搜索 · ↑↓ 移动 · Enter 查看详情 · Space 展开报价"
   },
   "Metadata": {
     "siteName": "AI API Directory",
@@ -549,7 +774,10 @@
       "verification": "核验信息",
       "models": "模型与价格",
       "coverage": "模型覆盖",
-      "import": "导入到 All API Hub"
+      "import": "导入到 All API Hub",
+      "identicalCount": "{count} 项完全相同",
+      "expand": "点击展开",
+      "collapse": "收起"
     },
     "row": {
       "website": "网站",
@@ -612,12 +840,12 @@
     },
     "coverage": {
       "summary": "{models} 个模型 · {shared} 个共同收录 · {unique} 个仅一个站点收录",
-    "model": "模型",
-    "coverageLabel": "覆盖",
+      "model": "模型",
+      "coverageLabel": "覆盖",
       "all": "全部 {count}",
       "shared": "共同收录 {count}",
       "covered": "{covered}/{total} 个站点",
-    "coveredCompact": "{covered}/{total}",
+      "coveredCompact": "{covered}/{total}",
       "sharedEmptyTitle": "所选站点没有共同收录的模型",
       "sharedEmptyDesc": "查看全部模型以了解各站点的覆盖差异。",
       "showAll": "显示全部 {count} 个模型",
@@ -628,13 +856,19 @@
       "showMore": "再显示 {count} 个模型",
       "capNote": "模型较多时先按覆盖度显示前 {count} 个。",
       "currencyNote": "价格按各站点标价币种显示，未做汇率换算，跨币种不比较高低。",
-      "openModel": "查看模型比价"
+      "openModel": "查看模型比价",
+      "searchPlaceholder": "搜索模型",
+      "scope": "覆盖范围",
+      "noMatchTitle": "没有匹配的模型",
+      "noMatchDesc": "试试其他关键词，或清空搜索。",
+      "clearSearch": "清空搜索"
     },
     "import": {
       "desc": "每个站点单独导入。导入会在扩展中打开确认，不会自动保存，也不会发送凭据。",
       "viewSite": "查看站点详情",
       "button": "导入到 All API Hub",
-      "unverified": "该站点的 Hub 兼容性尚未核验。"
+      "unverified": "该站点的 Hub 兼容性尚未核验。",
+      "short": "导入"
     },
     "allSites": "全部站点",
     "matrix": {
@@ -649,6 +883,58 @@
       "title": "对比 {names}｜AI API Directory",
       "titleFallback": "对比站点｜AI API Directory",
       "description": "并排对比 {count} 个站点的端点、Hub 兼容性、核验与公开模型价格。"
+    },
+    "slot": {
+      "label": "槽位 {index}",
+      "title": "对比槽位",
+      "titleHint": "点击空槽搜索 · 每个已填槽位可替换、调序、移除（最多 {max} 个）",
+      "addSite": "添加站点",
+      "addHint": "搜索名称、域名或类别",
+      "limitHint": "最多可对比 {max} 个站点；移除一个后可添加。",
+      "swap": "更换 {name}",
+      "moveLeft": "将 {name} 向左移动一列",
+      "moveRight": "将 {name} 向右移动一列",
+      "remove": "移除 {name}",
+      "modelStat": "{models} 个模型 · {comparable} 个可比价",
+      "pickerTitle": "选择对比站点",
+      "searchPlaceholder": "搜索站点名称、域名或类别",
+      "clearSearch": "清空搜索",
+      "noMatches": "没有匹配的站点，试试站点名、域名或类别",
+      "availableSites": "可选站点",
+      "current": "当前",
+      "choiceModels": "{count} 个模型",
+      "keyboardHint": "↑↓ 选择 · Enter 添加 · Esc 关闭",
+      "availableCount": "{count} 个可选",
+      "closePicker": "关闭站点选择器"
+    },
+    "workspace": {
+      "eyebrow": "对比工作区",
+      "subtitle": "把 2–4 个站点放进槽位，逐行查看端点、All API Hub 兼容性、核验状态与模型价格。增删、替换和调序都留在本页完成。",
+      "selected": "已选站点",
+      "selectedHint": "最多并排 4 个站点",
+      "sharedHint": "当前选择共 {count} 个模型",
+      "currencyHint": "未做汇率换算",
+      "latestHint": "{count}/{total} 个站点已有收录",
+      "presetsTitle": "热门对比组合",
+      "presetsHint": "一键填入",
+      "presetShared": "共同收录 {count} 个模型",
+      "fill": "填入",
+      "emptyEyebrow": "从一个站点开始",
+      "emptyTitle": "对比会随选择即时成形",
+      "emptyDesc": "不再需要先回到目录勾选、凑够两个才能查看。点击任意空槽搜索并填入站点，第 1 列会立即显示完整属性，第 2 槽同步推荐同类站点。",
+      "searchSites": "搜索站点",
+      "oneTitle": "已选 1 个站点",
+      "oneDesc": "再添加 1 个站点即可看到逐行差异与价格对照。",
+      "suggested": "推荐同类站点",
+      "diffNeedsTwo": "添加第 2 个站点后可过滤相同项",
+      "hiddenCount": "已隐藏 {count} 项",
+      "matrixTitle": "逐行对比",
+      "matrixHint": "并排 {count} 站"
+    },
+    "hintClose": "关闭说明",
+    "mobilePair": {
+      "label": "双站聚焦",
+      "note": "移动端默认并排 2 站，可切换对比哪 2 站"
     }
   },
   "Theme": {

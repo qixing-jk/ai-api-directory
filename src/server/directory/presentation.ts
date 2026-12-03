@@ -6,6 +6,7 @@ import type {
   SiteDetailViewModel,
 } from "~/view-models/directory";
 import { loadPublicDirectory } from "./published-source";
+import { normalizeCapabilities } from "~/contracts/public/directory-filters";
 import { isDirectlyComparableOffer, summarizeDirectoryPrices } from "~/domain/directory/model-pricing";
 import { buildPriceHistory, type PriceHistoryMetric, type PriceHistoryWindow, type RoutePriceHistory } from "~/domain/directory/price-history";
 import { readPublishedObservationPriceHistory } from "~/server/observations/runtime-store";
@@ -73,7 +74,12 @@ export async function readSiteDetailViewModel(
     sources: sources.get(slug) ?? [],
     importJson: JSON.stringify({ ...directory, sites: [site] }, null, 2),
     importSite: site,
-    models: (site.models ?? []).map((item) => ({ ...item, siteCount: modelSiteCounts.get(item.modelKey) ?? 1, priceHistory: historyFor(history, item, slug, window, directory.generatedAt) })),
+    models: (site.models ?? []).map((item) => ({
+      ...item,
+      capabilities: normalizeCapabilities(item.capabilities),
+      siteCount: modelSiteCounts.get(item.modelKey) ?? 1,
+      priceHistory: historyFor(history, item, slug, window, directory.generatedAt),
+    })),
   };
 }
 
@@ -125,7 +131,7 @@ export function buildSiteViewModel(
     updatedDate: site.updatedAt.slice(0, 10),
     modelCount: new Set((site.models ?? []).map((model) => model.modelKey)).size,
     lowestComparableInput: pricing.lowestComparableInput,
-    capabilities: [...new Set((site.models ?? []).flatMap((model) => model.capabilities))],
+    capabilities: normalizeCapabilities((site.models ?? []).flatMap((model) => model.capabilities)),
     comparableModelCount: new Set((site.models ?? []).filter((model) => isDirectlyComparableOffer(model.price)).map((model) => model.modelKey)).size,
     hasNonComparablePrices: (site.models ?? []).some((model) => Boolean(model.price) && !isDirectlyComparableOffer(model.price)),
     pricing,

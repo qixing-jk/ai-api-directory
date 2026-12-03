@@ -458,8 +458,8 @@ export function SiteDetail({
         <div className="mt-3 sm:ml-[4.5rem]">
           <AppLink
             href={{
-              pathname: "/",
-              query: { select: "1", sites: model.slug },
+              pathname: "/compare",
+              query: { sites: model.slug },
             }}
             locale={locale}
             data-testid={compareIds.relation}
@@ -469,7 +469,7 @@ export function SiteDetail({
               className="size-3.5 text-muted-foreground"
               aria-hidden="true"
             />
-            {t("compare.relation")}
+            {t("compareSite")}
           </AppLink>
         </div>
       </header>

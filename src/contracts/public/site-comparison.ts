@@ -9,13 +9,6 @@ export type SiteComparisonQuery = {
   models: "all" | "shared";
 };
 
-export type SiteSelectionQuery = {
-  slugs: string[];
-  selecting: boolean;
-  ignoredCount: number;
-  truncatedCount: number;
-};
-
 function readSlugs(params: URLSearchParams, isPublished: (slug: string) => boolean) {
   const unique = Array.from(
     new Set(
@@ -59,26 +52,14 @@ export function writeSiteComparisonQuery(
   return result;
 }
 
-export function readSiteSelectionQuery(
+/**
+ * Reads the retired directory selection link (`?select=1&sites=...`) so the
+ * directory route can redirect old bookmarks into the comparison workspace.
+ */
+export function readLegacySelectionLink(
   params: URLSearchParams,
   isPublished: (slug: string) => boolean,
-): SiteSelectionQuery {
-  const slugs = readSlugs(params, isPublished);
-  return {
-    ...slugs,
-    selecting: params.get("select") === "1" || slugs.slugs.length > 0,
-  };
-}
-
-export function writeSiteSelectionQuery(
-  params: URLSearchParams,
-  selection: Pick<SiteSelectionQuery, "slugs" | "selecting">,
-): URLSearchParams {
-  const result = new URLSearchParams(params);
-  result.delete("select");
-  result.delete("sites");
-  const slugs = Array.from(new Set(selection.slugs)).slice(0, MAX_COMPARISON_SITES);
-  if (slugs.length > 0) result.set("sites", slugs.join(","));
-  if (selection.selecting) result.set("select", "1");
-  return result;
+): SiteComparisonQuery | null {
+  if (params.get("select") !== "1" && !params.get("sites")) return null;
+  return readSiteComparisonQuery(params, isPublished);
 }

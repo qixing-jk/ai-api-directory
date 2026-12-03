@@ -132,13 +132,30 @@ describe("readSiteComparisonContext", () => {
     vi.clearAllMocks();
   });
 
-  it("returns the picker context when fewer than two sites are selected", async () => {
+  it("returns an empty slot context when no site is selected", async () => {
     const { readSiteComparisonContext } = await import("./site-comparison");
-    const context = await readSiteComparisonContext("en", params("sites=openai"));
+    const context = await readSiteComparisonContext("en", params(""));
     expect(context.view).toBeNull();
     expect(context.choices).toHaveLength(5);
+    expect(context.choices[0]).toMatchObject({
+      slug: "openai",
+      category: "model_provider",
+      categoryLabel: "Model provider",
+    });
+    expect(context.presets.length).toBeGreaterThan(0);
     expect(context.publishedCount).toBe(5);
-    expect(context.query.slugs).toEqual(["openai"]);
+    expect(context.query.slugs).toEqual([]);
+    expect(context.shareUrl).toBe("http://localhost:3000/en/compare");
+  });
+
+  it("builds a one-column view for a single selected site", async () => {
+    const { readSiteComparisonContext } = await import("./site-comparison");
+    const context = await readSiteComparisonContext("en", params("sites=openai"));
+    expect(context.view?.sites.map(({ slug }) => slug)).toEqual(["openai"]);
+    expect(context.view?.sections.every((section) =>
+      section.rows.every((row) => row.same === false),
+    )).toBe(true);
+    expect(context.view?.notices.differencesOnly).toBe(false);
     expect(context.shareUrl).toBe(
       "http://localhost:3000/en/compare?sites=openai",
     );

@@ -23,11 +23,13 @@ export function DirectoryImportDialog({
   json,
   testId,
   label,
+  compactLabel,
 }: {
   site: PublicDirectorySiteDto;
   json: string;
   testId?: string;
   label?: string;
+  compactLabel?: string;
 }) {
   const t = useTranslations("Directory");
   const [open, setOpen] = useState(false);
@@ -47,7 +49,8 @@ export function DirectoryImportDialog({
           data-testid={testId ?? ids.import(site.slug)}
           onClick={() => void importSite()}
         >
-          {label ?? t("exportToHub")}
+          <span className="hidden sm:inline">{label ?? t("exportToHub")}</span>
+          <span className="sm:hidden">{compactLabel ?? label ?? t("exportToHub")}</span>
           <span className="sr-only">({site.name})</span>
           <ArrowUpRight className="size-3" aria-hidden="true" />
         </Button>

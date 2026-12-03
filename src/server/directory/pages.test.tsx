@@ -344,75 +344,30 @@ describe("public directory presentation", () => {
   });
 
 
-  it("enters site comparison mode with a URL-backed selection tray", async () => {
-    navigation.query = "select=1&sites=openai,groq";
+  it("links each directory site straight into the comparison workspace", async () => {
     render(
       <NextIntlClientProvider locale="en" messages={en}>
         <DirectoryBrowser model={await readDirectoryViewModel("en")} locale="en" />
       </NextIntlClientProvider>,
     );
-    expect(screen.getByTestId(compareIds.toggle)).toHaveAttribute(
-      "aria-pressed",
-      "true",
+    expect(screen.getByTestId(compareIds.addSite("openai"))).toHaveAttribute(
+      "href",
+      "/en/compare?sites=openai",
     );
-    const tray = screen.getByTestId(compareIds.tray);
-    expect(tray).toHaveTextContent("2/4 selected");
-    expect(within(tray).getByTestId(compareIds.status)).toHaveTextContent(
-      "Ready to compare 2 sites",
-    );
-    expect(
-      within(tray).getByTestId(compareIds.submit).getAttribute("href"),
-    ).toContain("/en/compare?sites=openai%2Cgroq");
-    expect(screen.getByTestId(compareIds.selection("openai"))).toBeChecked();
-    expect(screen.getByTestId(compareIds.selection("groq"))).toBeChecked();
-    expect(screen.getByTestId(compareIds.selection("openai")).closest("label")).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
-  it("disables unselected checkboxes once four sites are chosen", async () => {
-    navigation.query = "select=1&sites=openai,groq,siliconflow,deepseek";
+  it("links a site detail into the comparison workspace", async () => {
+    const model = await readSiteDetailViewModel("en", "openai");
     render(
       <NextIntlClientProvider locale="en" messages={en}>
-        <DirectoryBrowser model={await readDirectoryViewModel("en")} locale="en" />
+        <SiteDetail model={model!} locale="en" />
       </NextIntlClientProvider>,
     );
-    const tray = screen.getByTestId(compareIds.tray);
-    expect(tray).toHaveTextContent("4/4 selected");
-    expect(screen.getByTestId(compareIds.maxHint)).toBeVisible();
-    expect(screen.getByTestId(compareIds.selection("anthropic"))).toBeDisabled();
-    expect(screen.getByTestId(compareIds.selection("openai"))).toBeEnabled();
-  });
-
-  it("warns when filters hide part of the selection and keeps the selection", async () => {
-    navigation.query = "select=1&sites=openai,groq&q=groq";
-    render(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <DirectoryBrowser model={await readDirectoryViewModel("en")} locale="en" />
-      </NextIntlClientProvider>,
+    expect(screen.getByTestId(compareIds.relation)).toHaveAttribute(
+      "href",
+      "/en/compare?sites=openai",
     );
-    const notice = screen.getByTestId(compareIds.hiddenNotice);
-    expect(notice).toHaveTextContent("1 selected site is hidden");
-    expect(screen.getByTestId(compareIds.showSelected)).toBeVisible();
-    expect(screen.getByTestId(compareIds.selection("groq"))).toBeChecked();
-    expect(screen.getAllByTestId(ids.row)).toHaveLength(1);
-  });
-
-  it("adds a checkbox column to the table view only while selecting", async () => {
-    navigation.query = "select=1&sites=openai&view=table";
-    const model = await readDirectoryViewModel("en");
-    const { rerender } = render(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <DirectoryBrowser model={model} locale="en" />
-      </NextIntlClientProvider>,
-    );
-    const table = screen.getByRole("table");
-    expect(within(table).getByTestId(compareIds.selection("openai"))).toBeChecked();
-    navigation.query = "view=table";
-    rerender(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <DirectoryBrowser model={model} locale="en" />
-      </NextIntlClientProvider>,
-    );
-    expect(screen.queryByTestId(compareIds.selection("openai"))).not.toBeInTheDocument();
   });
 
   it("offers retry after a data error without exposing internal error details", async () => {

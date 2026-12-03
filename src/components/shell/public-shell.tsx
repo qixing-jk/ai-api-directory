@@ -31,7 +31,7 @@ export async function PublicShell({
             </span>
             AI API Directory
           </AppLink>
-          <PublicNav locale={locale} labels={{ sites: t("sites"), models: t("models"), navigation: t("primaryNavigation") }} />
+          <PublicNav locale={locale} labels={{ sites: t("sites"), models: t("models"), compare: t("compare"), navigation: t("primaryNavigation") }} />
           </div>
           <div className="flex items-center gap-1">
             <LocaleSwitcher currentLocale={locale} />
@@ -39,7 +39,7 @@ export async function PublicShell({
           </div>
         </div>
         </div>
-        <PublicNav mobile locale={locale} labels={{ sites: t("sites"), models: t("models"), navigation: t("primaryNavigation") }} />
+        <PublicNav mobile locale={locale} labels={{ sites: t("sites"), models: t("models"), compare: t("compare"), navigation: t("primaryNavigation") }} />
       </header>
       {children}
     </div>

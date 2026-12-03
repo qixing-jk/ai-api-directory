@@ -20,6 +20,10 @@ export const modelTestIds = {
   catalogGlobalEmpty: "model-catalog-global-empty",
   catalogFilteredEmpty: "model-catalog-filtered-empty",
   comparisonSort: "model-comparison-sort",
+  comparisonSortOption: (value: string) => `model-comparison-sort-${value}`,
+  range: (value: string) => `model-range-${value}`,
+  observations: (slug: string, routeModelId: string) =>
+    `model-observations-${slug}-${encodeURIComponent(routeModelId)}`,
   comparableSection: "model-comparable-section",
   referenceSection: "model-reference-section",
   currency: (currency: string) => `model-currency-${currency}`,

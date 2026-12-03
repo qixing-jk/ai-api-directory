@@ -5,296 +5,259 @@ import {
   compareTestIds as ids,
   directoryCompareTestIds as directoryIds,
 } from "../src/components/compare/test-ids";
-import { directoryTestIds as dirIds } from "../src/components/directory/test-ids";
 import { shellTestIds } from "../src/components/shell/test-ids";
 import { expectAccessible, expectMobileFit } from "./accessibility";
 import { directoryFixture, writeDirectoryFixture } from "./directory-fixture";
 import type { PublicDirectoryModelDto } from "../src/contracts/public/directory";
 
-const report = join(process.cwd(), "playwright-report", "phase3-compare");
+const report = join(process.cwd(), "playwright-report", "phase4-compare");
 
 test.beforeAll(async () => {
   await writeDirectoryFixture();
   await mkdir(report, { recursive: true });
 });
 
-test("selects two sites in the directory and opens a shareable comparison", async ({
-  page,
-}) => {
-  await page.goto("/en?select=1");
-  const tray = page.getByTestId(directoryIds.tray);
-  await expect(tray).toBeVisible();
-  await expect(tray.getByTestId(directoryIds.status)).toContainText(
-    "0/4 selected",
-  );
-  await expectAccessible(page, "directory-selection");
-  await page.getByTestId(directoryIds.selection("openai")).check();
-  await expect(tray.getByTestId(directoryIds.status)).toContainText(
-    "1/4 selected",
-  );
-  await page.screenshot({
-    path: join(report, "directory-selection-1-site.png"),
-    fullPage: true,
-    animations: "disabled",
-  });
-  await page.getByTestId(directoryIds.selection("groq")).check();
-  await expect(page).toHaveURL(/select=1/);
-  await expect(page).toHaveURL(/sites=openai,groq/);
-  await expect(page.getByTestId(directoryIds.status)).toContainText(
-    "Ready to compare 2 sites",
-  );
-  await expect(
-    page.getByTestId(directoryIds.submit).getAttribute("href"),
-  ).resolves?.toMatch(/\/en\/compare\?sites=openai(%2C|,)groq/);
-  await page.screenshot({
-    path: join(report, "directory-selection-2-sites.png"),
-    fullPage: true,
-    animations: "disabled",
-  });
-  await page.getByTestId(directoryIds.submit).click();
-  await expect(page).toHaveURL(/\/en\/compare\?sites=openai,groq/);
-  await expect(page.getByTestId(ids.page)).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  await expect(page.getByTestId(ids.page)).toBeVisible();
-  const desktop = page.getByTestId(ids.desktopMatrix);
-  await expect(desktop.getByTestId(ids.siteColumn("openai"))).toBeVisible();
-  await expect(desktop.getByTestId(ids.siteColumn("groq"))).toBeVisible();
-  await expect(desktop.getByRole("rowheader", { name: /Lowest input price/ })).toBeVisible();
-  await expectAccessible(page, "compare-two-sites");
-});
-
-test("blocks a fifth selection and re-enables checkboxes after removal", async ({
-  page,
-}) => {
-  await page.goto("/en?select=1");
-  for (const [index, slug] of ["openai", "groq", "siliconflow", "deepseek"].entries()) {
-    await page.getByTestId(directoryIds.selection(slug)).check();
-    await expect(page.getByTestId(directoryIds.status)).toContainText(
-      `${index + 1}/4 selected`,
-    );
-  }
-  const tray = page.getByTestId(directoryIds.tray);
-  await expect(tray.getByTestId(directoryIds.status)).toContainText(
-    "4/4 selected",
-  );
-  await expect(page.getByTestId(directoryIds.maxHint)).toBeVisible();
-  await expect(page.getByTestId(directoryIds.selection("anthropic"))).toBeDisabled();
-  await expect(page.getByTestId(directoryIds.selection("openai"))).toBeEnabled();
-  await page.screenshot({
-    path: join(report, "directory-selection-4-sites-max.png"),
-    fullPage: true,
-    animations: "disabled",
-  });
-  await page.getByTestId(directoryIds.remove("openai")).click();
-  await expect(page.getByTestId(directoryIds.selection("anthropic"))).toBeEnabled();
-  await expect(page).toHaveURL(/sites=groq,siliconflow,deepseek/);
-  await page.goto("/en/compare?sites=openai,siliconflow,groq,deepseek");
-  await expect(page.getByTestId(ids.addSite)).toBeDisabled();
-});
-
-test("keeps the selection when filters hide it and recovers with show selected", async ({
-  page,
-}) => {
-  await page.goto("/en?select=1&sites=openai,groq");
-  await page.getByTestId(dirIds.search).fill("groq.com");
-  await page.getByTestId(dirIds.search).press("Enter");
-  await expect(page.getByTestId(directoryIds.hiddenNotice)).toContainText(
-    "1 selected site is hidden",
-  );
-  await expect(page.getByTestId(dirIds.row)).toHaveCount(1);
-  await page.getByTestId(directoryIds.showSelected).click();
-  await expect(page.getByTestId(dirIds.row)).toHaveCount(8);
-  await expect(page).not.toHaveURL(/q=/);
-  await expect(page.getByTestId(directoryIds.selection("groq"))).toBeChecked();
-  await expect(page.getByTestId(directoryIds.selection("openai"))).toBeChecked();
-});
-
-test("removes a column, adds it back and copies the canonical link", async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/en/compare?sites=openai,siliconflow,groq");
-  const desktop = page.getByTestId(ids.desktopMatrix);
-  await expect(page.getByTestId(ids.coverageSection)).toContainText(
-    "Mixed currency model",
-  );
-  await expect(desktop.getByTestId(ids.siteColumn("groq"))).toBeVisible();
-  await desktop.getByTestId(ids.removeSite("groq")).click();
-  await expect(page).toHaveURL(/sites=openai,siliconflow/);
-  await expect(desktop.getByTestId(ids.siteColumn("groq"))).toHaveCount(0);
-  await expect(desktop.getByTestId(ids.siteColumn("siliconflow"))).toBeFocused();
-  await page.getByTestId(ids.addSite).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByTestId(ids.addSiteSearch)).toBeFocused();
-  await expect(page.getByTestId(ids.addSiteSearch)).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId(ids.addSite)).toBeFocused();
-  await page.getByTestId(ids.addSite).click();
-  await expectAccessible(page, "compare-add-site-dialog");
-  await page.getByTestId(ids.addSiteOption("groq")).click();
-  await expect(page).toHaveURL(/sites=openai,siliconflow,groq/);
-  await expect(page.getByTestId(ids.siteColumn("groq"))).toBeVisible();
-  await page.getByTestId(ids.share).click();
-  const shared = await page.evaluate(() => navigator.clipboard.readText());
-  const sharedUrl = new URL(shared);
-  const pageUrl = new URL(page.url());
-  expect(sharedUrl.pathname).toBe(pageUrl.pathname);
-  expect(sharedUrl.search).toBe(pageUrl.search);
-});
-
-test("restores selection, filters and capacity across picker history", async ({ page }) => {
-  await page.goto("/en/compare?sites=openai,ghost,openai&diff=1&models=shared");
-  const picker = page.getByTestId(ids.picker);
-  const option = (slug: string) => picker.getByTestId(ids.pickerOption(slug));
-  await expect(picker.getByTestId(ids.notice)).toBeVisible();
-  await expect(page).toHaveURL(/\?sites=openai&diff=1&models=shared$/);
-  await option("groq").click();
-  await expect(page).toHaveURL(/sites=openai,groq&diff=1&models=shared$/);
-  for (const slug of ["siliconflow", "deepseek"]) {
-    await option(slug).click();
-    await expect(option(slug)).toHaveAttribute("aria-pressed", "true");
-  }
-  await expect(option("anthropic")).toBeDisabled();
-  await expect(option("anthropic")).toHaveAccessibleDescription(/maximum of 4 sites/i);
-  await page.goBack();
-  await expect(option("deepseek")).toHaveAttribute("aria-pressed", "false");
-  await expect(option("anthropic")).toBeEnabled();
-  await page.goForward();
-  await expect(option("anthropic")).toBeDisabled();
-  await picker.getByTestId(ids.pickerClear).click();
-  await expect(page).toHaveURL(/\/en\/compare$/);
-  await expect(picker.getByTestId(ids.notice)).toHaveCount(0);
-  await page.goBack();
-  await expect(option("deepseek")).toHaveAttribute("aria-pressed", "true");
-  await page.goForward();
-  await option("groq").click();
-  await expect(page).toHaveURL(/\?sites=groq$/);
-  await expect(picker.getByTestId(ids.notice)).toHaveCount(0);
-});
-
-test("focuses the remaining site when removal opens the picker", async ({ page }) => {
-  await page.goto("/en/compare?sites=openai,groq&diff=1&models=shared");
-  await page.getByTestId(ids.desktopMatrix).getByTestId(ids.removeSite("groq")).click();
-  await expect(page).toHaveURL(/sites=openai&diff=1&models=shared$/);
-  await expect(page.getByTestId(ids.pickerOption("openai"))).toBeFocused();
-});
-
-test("opens directory comparison selection from a model page", async ({ page }) => {
-  await page.goto("/en/models/mixed-currency-model");
-  await page.getByRole("link", { name: "Compare 2 sites →" }).click();
-  await expect(page).toHaveURL(/\/en\?select=1&sites=openai(%2C|,)siliconflow/);
-  await expect(page.getByTestId(directoryIds.tray)).toBeVisible();
-});
-
-test("explains insufficient, oversized and unknown comparison links", async ({
+test("builds a comparison from an empty workspace through one and two sites", async ({
   page,
 }) => {
   await page.goto("/en/compare");
-  await expect(page.getByTestId(ids.picker)).toBeVisible();
-  await expect(page.getByTestId(ids.pickerSubmit)).toBeDisabled();
+  await expect(page.getByTestId(ids.workspaceEmpty)).toBeVisible();
+  await expect(page.getByTestId(ids.slotPickerTrigger(0))).toBeVisible();
+  const preset = page.getByTestId(ids.preset(["openai", "siliconflow"]));
+  await expect(preset).toBeVisible();
+  await expect(preset).toContainText("1 shared model");
+  await expect(page.getByTestId(ids.slotSearch(0))).toBeFocused();
+  await expect(page.getByTestId(ids.desktopMatrix)).toHaveCount(0);
+  await expectAccessible(page, "compare-empty-workspace");
   await page.screenshot({
-    path: join(report, "compare-picker-empty.png"),
+    path: join(report, "compare-empty-autofocus-light.png"),
     fullPage: true,
     animations: "disabled",
   });
-  await expectAccessible(page, "compare-picker-empty");
-  await page.getByTestId(ids.pickerOption("openai")).click();
-  await expect(page).toHaveURL(/sites=openai/);
-  await expect(page.getByTestId(ids.pickerOption("openai"))).toHaveAttribute(
-    "aria-pressed",
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId(ids.slotPickerPanel(0))).toHaveCount(0);
+  await page.screenshot({
+    path: join(report, "compare-empty-light.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+  await page.getByTestId(ids.slotPickerTrigger(0)).click();
+
+  const search = page.getByTestId(ids.slotSearch(0));
+  await expect(search).toBeFocused();
+  await search.fill("open");
+  await page.getByTestId(ids.slotOption(0, "openai")).click();
+  await expect(page).toHaveURL(/\/en\/compare\?sites=openai$/);
+  await expect(page.getByTestId(ids.oneSiteGuide)).toBeVisible();
+  const desktop = page.getByTestId(ids.desktopMatrix);
+  await expect(desktop.getByTestId(ids.siteColumn("openai"))).toBeVisible();
+  await expect(page.getByTestId(ids.summary)).toContainText("1/4");
+  await expect(page.getByTestId(ids.slotSearch(1))).toBeFocused();
+  await page.screenshot({
+    path: join(report, "compare-one-site-autofocus-light.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+  await page.keyboard.press("Escape");
+  await page.screenshot({
+    path: join(report, "compare-one-site-light.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+  await page.getByTestId(ids.slotPickerTrigger(1)).click();
+  await expect(page.getByTestId(ids.slotSearch(1))).toBeFocused();
+  await page.getByTestId(ids.slotSearch(1)).fill("silicon");
+  await page.getByTestId(ids.slotOption(1, "siliconflow")).click();
+  await expect(page).toHaveURL(/\/en\/compare\?sites=openai,siliconflow$/);
+  await expect(desktop.getByTestId(ids.siteColumn("siliconflow"))).toBeVisible();
+  await expect(page.getByTestId(ids.oneSiteGuide)).toHaveCount(0);
+  await expect(page.getByTestId(ids.diffToggle)).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+  await expect(page).toHaveTitle(/Compare/);
+  await expectAccessible(page, "compare-two-sites");
+
+  await expect(async () => {
+    await page.getByTestId(ids.diffToggle).click();
+    await expect(page).toHaveURL(/diff=1/, { timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
+  await expect(page.getByTestId(ids.diffToggle)).toHaveAttribute(
+    "aria-checked",
     "true",
   );
-  await expect(page.getByTestId(ids.pickerSubmit)).toBeDisabled();
-  await page.getByTestId(ids.pickerOption("groq")).click();
-  await expect(page.getByTestId(ids.pickerSubmit)).toBeEnabled();
-  await page.screenshot({
-    path: join(report, "compare-picker-two-selected.png"),
-    fullPage: true,
-    animations: "disabled",
-  });
-  await page.getByTestId(ids.pickerSubmit).click();
-  await expect(page).toHaveURL(/\/en\/compare\?sites=openai,groq/);
-  await expect(page.getByTestId(ids.siteColumn("groq"))).toBeVisible();
+  await expect(page.getByTestId(ids.diffHidden)).toBeVisible();
+});
+
+test("swaps, reorders and removes columns without leaving the workspace", async ({
+  page,
+}) => {
+  await page.goto("/en/compare?sites=openai,siliconflow,groq");
+  await expect(page.getByTestId(ids.slot(0))).toContainText("OpenAI");
+
+  await page.getByTestId(ids.slotMoveRight(0)).click();
+  await expect(page).toHaveURL(/sites=siliconflow,openai,groq/);
+  await expect(page.getByTestId(ids.slot(0))).toContainText("SiliconFlow");
+  await expect(page.getByTestId(ids.slotMoveLeft(0))).toBeDisabled();
+  await expect(page.getByTestId(ids.slotMoveRight(2))).toBeDisabled();
+
+  await page.getByTestId(ids.slotSwap(0)).click();
+  await expect(page.getByTestId(ids.slotSearch(0))).toBeFocused();
+  await page.getByTestId(ids.slotSearch(0)).fill("deepseek");
+  await page.getByTestId(ids.slotOption(0, "deepseek")).click();
+  await expect(page).toHaveURL(/sites=deepseek,openai,groq/);
+  await expect(page.getByTestId(ids.slot(0))).toContainText("DeepSeek");
+
+  await page.getByTestId(ids.slotRemove(0)).click();
+  await expect(page).toHaveURL(/sites=openai,groq$/);
+  await expect(page.getByTestId(ids.slot(0))).toContainText("OpenAI");
+  await expect(page.getByTestId(ids.siteColumn("deepseek"))).toHaveCount(0);
+});
+
+test("stops at four columns and explains truncated links", async ({ page }) => {
+  await page.goto("/en/compare?sites=openai,siliconflow,groq,deepseek");
+  await expect(page.getByTestId(ids.slot(3))).toBeVisible();
+  await expect(page.getByTestId(ids.slotPickerTrigger(4))).toHaveCount(0);
+  await expect(page.getByTestId(ids.diffToggle)).toBeVisible();
 
   await page.goto(
     "/en/compare?sites=openai,groq,siliconflow,deepseek,anthropic",
   );
   await expect(page).toHaveURL(/sites=openai,groq,siliconflow,deepseek$/);
-  await expect(page.getByTestId(ids.page)).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  await expect(page.getByTestId(ids.page)).toBeVisible();
-  await expect(page.getByTestId(ids.siteColumn("deepseek"))).toBeVisible();
   await expect(page.getByTestId(ids.notice).first()).toContainText(
     "up to 4 sites",
   );
-  await page.screenshot({
-    path: join(report, "compare-truncated-notice.png"),
-    fullPage: true,
-    animations: "disabled",
-  });
-  await expect(page.getByTestId(ids.siteColumn("deepseek"))).toBeVisible();
-  await expect(page.getByTestId(ids.siteColumn("anthropic"))).toHaveCount(0);
-
-  await page.goto("/en/compare?sites=openai,ghost,groq");
-  await expect(page.getByTestId(ids.notice).first()).toContainText(
-    "not published",
-  );
-  await expect(page.getByTestId(ids.siteColumn("openai"))).toBeVisible();
+  await expect(page.getByTestId(ids.mobileSiteColumn("deepseek"))).toHaveCount(0);
 });
 
-test("shows shared, difference and no-model coverage states honestly", async ({
+test("keeps 390px slot pickers inside the viewport and mobile imports compact", async ({
   page,
 }) => {
-  await page.goto("/en/compare?sites=openai,groq&models=shared");
-  const coverage = page.getByTestId(ids.coverageSection);
-  await expect(coverage).toContainText("No model is offered by all selected sites");
-  await expect(coverage.getByTestId(ids.coverageShared)).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  await coverage.getByRole("link", { name: /Show all \d+ models/ }).click();
-  await expect(page).not.toHaveURL(/models=shared/);
-  await expect(page.getByTestId(ids.coverageRow).first()).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/compare?sites=openai,siliconflow");
+  await expect(page.getByTestId(ids.slot(1))).toContainText("1 model · 1 comparable");
 
-  await page.goto("/en/compare?sites=openai,groq&diff=1");
-  const desktop = page.getByTestId(ids.desktopMatrix);
-  await expect(page.getByTestId(ids.diffToggle)).toHaveAttribute(
-    "aria-current",
-    "true",
+  const category = page.getByTestId(ids.slot(1)).getByText("Inference platform");
+  const stat = page.getByTestId(ids.slot(1)).getByText(/1 model · 1 comparable/);
+  await expect(category).toBeVisible();
+  await expect(stat).toBeVisible();
+  const categoryBox = await category.boundingBox();
+  const statBox = await stat.boundingBox();
+  expect(categoryBox).not.toBeNull();
+  expect(statBox).not.toBeNull();
+  expect(statBox!.y).toBeGreaterThanOrEqual(categoryBox!.y + categoryBox!.height - 1);
+
+  await page.getByTestId(ids.slotSwap(1)).click();
+  const rightPanel = page.getByTestId(ids.slotPickerPanel(1));
+  await expect(rightPanel).toBeVisible();
+  const rightBox = await rightPanel.boundingBox();
+  expect(rightBox!.x).toBeGreaterThanOrEqual(0);
+  expect(rightBox!.x + rightBox!.width).toBeLessThanOrEqual(391);
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId(ids.slotPickerTrigger(2)).click();
+  const leftPanel = page.getByTestId(ids.slotPickerPanel(2));
+  await expect(leftPanel).toBeVisible();
+  const leftBox = await leftPanel.boundingBox();
+  expect(leftBox!.x).toBeGreaterThanOrEqual(0);
+  expect(leftBox!.x + leftBox!.width).toBeLessThanOrEqual(391);
+  await page.screenshot({
+    path: join(report, "compare-mobile-slot-picker-390.png"),
+    fullPage: false,
+    animations: "disabled",
+  });
+  await page.keyboard.press("Escape");
+
+  const importButton = page.locator(
+    `[data-testid="${ids.importSite("openai")}"]:visible`,
+  ).first();
+  await expect(importButton).toContainText("Import");
+  const importBox = await importButton.boundingBox();
+  expect(importBox!.x).toBeGreaterThanOrEqual(0);
+  expect(importBox!.x + importBox!.width).toBeLessThanOrEqual(391);
+  await expectMobileFit(page);
+});
+
+test("redirects the retired directory selection link into the workspace", async ({
+  page,
+}) => {
+  await page.goto("/en?select=1&sites=openai,groq");
+  await expect(page).toHaveURL(/\/en\/compare\?sites=openai,groq$/);
+  await expect(page.getByTestId(ids.page)).toBeVisible();
+  await page.goto("/en?sites=siliconflow");
+  await expect(page).toHaveURL(/\/en\/compare\?sites=siliconflow$/);
+});
+
+test("links the directory, site detail and model page directly into the workspace", async ({
+  page,
+}) => {
+  await page.goto("/en");
+  await expect(page.getByTestId(directoryIds.addSite("openai"))).toHaveAttribute(
+    "href",
+    "/en/compare?sites=openai",
   );
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.getByTestId("directory-compare-tray")).toHaveCount(0);
+  await page.getByTestId(directoryIds.addSite("openai")).click();
+  await expect(page).toHaveURL(/\/en\/compare\?sites=openai$/);
+  await expect(page.getByTestId(ids.slot(0))).toContainText("OpenAI");
+
+  await page.goto("/en/sites/openai");
+  await expect(page.getByTestId(directoryIds.relation)).toHaveAttribute(
+    "href",
+    "/en/compare?sites=openai",
+  );
+
+  await page.goto("/en/models/mixed-currency-model");
+  const compareLink = page.getByRole("link", { name: /Compare 2 sites/ }).first();
+  await expect(compareLink).toHaveAttribute(
+    "href",
+    /\/en\/compare\?sites=openai(%2C|,)siliconflow$/,
+  );
+  await compareLink.click();
+  await expect(page).toHaveURL(/\/en\/compare\?sites=openai,siliconflow$/);
+  await expect(page.getByTestId(ids.slot(1))).toContainText("SiliconFlow");
+});
+
+test("collapses identical groups, exposes hints and searches model coverage", async ({
+  page,
+}) => {
+  await page.goto("/en/compare?sites=openai,siliconflow,groq&diff=1");
+  const desktop = page.getByTestId(ids.desktopMatrix);
   await expect(
     desktop.getByRole("rowheader", { name: /All API Hub support/ }),
   ).toHaveCount(0);
   await expect(
     desktop.getByRole("rowheader", { name: /Website/ }),
   ).toBeVisible();
-  await page.screenshot({
-    path: join(report, "compare-differences-only.png"),
-    fullPage: true,
-    animations: "disabled",
-  });
-  await page.getByTestId(ids.diffToggle).click();
-  await expect(page).not.toHaveURL(/diff=1/);
-  await expect(
-    desktop.getByRole("rowheader", { name: /All API Hub support/ }),
-  ).toBeVisible();
+  await expect(page.getByTestId(ids.diffHidden)).toContainText("hidden");
 
-  await page.goto("/en/compare?sites=groq,together-ai");
-  await expect(page.getByTestId(ids.notice).first()).toContainText(
-    "no published models",
-  );
-  await expect(page.getByTestId(ids.empty)).toBeVisible();
-  await expect(page.getByTestId(ids.summary)).toContainText("0/0");
-  await expectAccessible(page, "compare-no-models");
-  await page.screenshot({
-    path: join(report, "compare-no-models.png"),
-    fullPage: true,
-    animations: "disabled",
-  });
+  const hint = page.getByTestId(ids.hint("lowestInput")).first();
+  await hint.click();
+  await expect(hint).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("note")).toContainText(/cheapest model may differ/i);
+  await page.keyboard.press("Escape");
+
+  const collapsed = page.getByTestId(ids.collapsedGroup("verification"));
+  if (await collapsed.count()) {
+    await collapsed.click();
+    await expect(
+      desktop.getByRole("rowheader", { name: /Last reviewed/ }),
+    ).toBeVisible();
+  }
+
+  const coverage = page.getByTestId(ids.coverageSection);
+  const search = coverage.getByTestId(ids.coverageSearch);
+  await search.fill("mixed-currency-model");
+  await expect(coverage.locator("table").getByTestId(ids.coverageRow)).toHaveCount(1);
+  await expect(coverage).toContainText("Mixed currency model");
+  await search.fill("no-such-model");
+  await expect(coverage).toContainText("No matching models");
+  await search.fill("");
+  await expectAccessible(page, "compare-differences-and-coverage");
 });
 
-test("renders published model coverage with currency isolation and three missing states", async ({
+test("renders published coverage with isolated currencies and honest missing states", async ({
   page,
 }) => {
   await page.goto("/en/compare?sites=openai,siliconflow,groq");
@@ -319,9 +282,50 @@ test("renders published model coverage with currency isolation and three missing
     coverage.getByTestId(ids.coverageCell("groq", "gpt-4-1-mini")).first(),
   ).toContainText("Not offered");
   await expect(coverage).not.toContainText("Lowest");
+  await coverage.getByTestId(ids.coverageShared).click();
+  await expect(page).toHaveURL(/models=shared/);
 });
 
-test("captures desktop, mobile, dark and localized comparison states", async ({
+test("exports the selected public data and still serves links without JavaScript", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/en/compare?sites=openai,siliconflow");
+  const download = page.getByTestId(ids.download);
+  await expect(download).toHaveAttribute(
+    "download",
+    "site-comparison-public-data.json",
+  );
+  const dataUri = await download.getAttribute("href");
+  expect(dataUri).toContain("data:application/json");
+  const downloaded = JSON.parse(decodeURIComponent(dataUri!.split(",")[1]!));
+  expect(downloaded.sites.map(({ slug }: { slug: string }) => slug)).toEqual([
+    "openai",
+    "siliconflow",
+  ]);
+
+  const noJsContext = await context.browser()!.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+  });
+  const noJs = await noJsContext.newPage();
+  await noJs.goto(
+    new URL("/en/compare?sites=openai,siliconflow&diff=1", page.url()).toString(),
+  );
+  await expect(noJs.getByTestId(ids.mobileMatrix)).toBeAttached();
+  await expect(
+    noJs.getByTestId(ids.slotRemove(1)).first(),
+  ).toHaveAttribute("href", /sites=openai/);
+  const diffLink = noJs.getByTestId(ids.diffToggle);
+  const diffHref = await diffLink.getAttribute("href");
+  expect(diffHref).not.toBeNull();
+  await noJs.evaluate((href) => window.location.assign(href!), diffHref);
+  await expect(noJs).not.toHaveURL(/diff=1/);
+  await noJs.close();
+  await noJsContext.close();
+});
+
+test("captures light, dark, localized and 390px two-site focus states", async ({
   page,
 }) => {
   await page.goto("/en/compare?sites=openai,siliconflow");
@@ -343,6 +347,7 @@ test("captures desktop, mobile, dark and localized comparison states", async ({
     "/en/compare?sites=openai,siliconflow,groq,anthropic",
   );
   await expect(page.getByTestId(ids.page)).toBeVisible();
+  await expect(page.getByTestId(ids.slot(3))).toContainText("Anthropic");
   await page.locator("html").evaluate((element) => element.classList.add("dark"));
   await page.screenshot({
     path: join(report, "compare-4-sites-dark.png"),
@@ -364,6 +369,7 @@ test("captures desktop, mobile, dark and localized comparison states", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/en/compare?sites=openai,siliconflow,groq");
   await expect(page.getByTestId(ids.mobileMatrix)).toBeVisible();
+  await expect(page.getByTestId(ids.mobilePairBar)).toBeVisible();
   await expectMobileFit(page);
   await expectAccessible(page, "compare-mobile");
   await page.screenshot({
@@ -371,33 +377,24 @@ test("captures desktop, mobile, dark and localized comparison states", async ({
     fullPage: true,
     animations: "disabled",
   });
+  await page.getByTestId(ids.pairTrigger(0)).click();
+  await page.getByTestId(ids.pairOption(0, "groq")).click();
+  await expect(page.getByTestId(ids.mobileSiteColumn("groq"))).toBeVisible();
+  await expect(page.getByTestId(ids.mobileSiteColumn("openai"))).toHaveCount(0);
   await page.locator("html").evaluate((element) => element.classList.add("dark"));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.addStyleTag({ content: "header { display: none !important; }" });
   await page.screenshot({
-    path: join(report, "compare-mobile-390-dark.png"),
+    path: join(report, "compare-mobile-pair-dark-390.png"),
     fullPage: true,
     animations: "disabled",
   });
   await page.locator("html").evaluate((element) => element.classList.remove("dark"));
-
-  await page.goto("/en?select=1&sites=openai,siliconflow");
-  const tray = page.getByTestId(directoryIds.tray);
-  const pills = tray.locator("ul");
-  await expect(pills).toHaveCSS("flex-basis", "100%");
-  await expect(tray.getByTestId(directoryIds.remove("openai"))).toBeVisible();
-  await expectMobileFit(page);
-  await expectAccessible(
-    page,
-    "directory-selection-mobile",
-    `[data-testid="${directoryIds.tray}"]`,
-  );
-  await page.screenshot({
-    path: join(report, "directory-selection-mobile-390.png"),
-    fullPage: true,
-    animations: "disabled",
-  });
 });
 
-test("captures matching-currency lowest labels, expands the complete model set, and exposes the download", async ({ page, context }) => {
+test("labels matching-currency lowest prices and expands the complete coverage set", async ({
+  page,
+}) => {
   const appendModel = (models: unknown[], model: PublicDirectoryModelDto) => {
     models.push(model);
   };
@@ -445,16 +442,9 @@ test("captures matching-currency lowest labels, expands the complete model set, 
     const coverage = page.getByTestId(ids.coverageSection);
     await expect(coverage.getByTestId(ids.coverageShowMore)).toBeVisible();
     await coverage.getByTestId(ids.coverageShowMore).click();
-    expect(await coverage.getByTestId(ids.coverageRow).count()).toBeGreaterThan(60);
-    const download = page.getByTestId(ids.download);
-    await expect(download).toHaveAttribute("download", "site-comparison-public-data.json");
-    const dataUri = await download.getAttribute("href");
-    expect(dataUri).toContain("data:application/json");
-    const downloaded = JSON.parse(decodeURIComponent(dataUri!.split(",")[1]!));
-    expect(downloaded.sites.map(({ slug }: { slug: string }) => slug)).toEqual([
-      "openai",
-      "siliconflow",
-    ]);
+    expect(
+      await coverage.locator("table").getByTestId(ids.coverageRow).count(),
+    ).toBeGreaterThan(60);
     await page.goto("/en/compare?sites=openai,siliconflow,groq,deepseek");
     await expect(page.getByTestId(ids.coverageSection)).toContainText("Lowest");
     await page.waitForLoadState("networkidle");
@@ -469,22 +459,4 @@ test("captures matching-currency lowest labels, expands the complete model set, 
     siliconflow.models = originalSiliconflowModels;
     await writeDirectoryFixture();
   }
-  const noJsContext = await context.browser()!.newContext({
-    javaScriptEnabled: false,
-    viewport: { width: 390, height: 844 },
-  });
-  const noJs = await noJsContext.newPage();
-  await noJs.goto(new URL("/en/compare?sites=openai,siliconflow&diff=1", page.url()).toString());
-  await expect(noJs.getByTestId(ids.mobileMatrix)).toBeAttached();
-  await expect(noJs.getByTestId(ids.removeSite("siliconflow")).first()).toHaveAttribute(
-    "href",
-    /sites=openai/,
-  );
-  const diffLink = noJs.getByTestId(ids.diffToggle);
-  const diffHref = await diffLink.getAttribute("href");
-  expect(diffHref).not.toBeNull();
-  await noJs.evaluate((href) => window.location.assign(href!), diffHref);
-  await expect(noJs).not.toHaveURL(/diff=1/);
-  await noJs.close();
-  await noJsContext.close();
 });

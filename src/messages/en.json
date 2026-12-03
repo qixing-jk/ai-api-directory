@@ -16,7 +16,8 @@
     "registry": "Public registry",
     "sites": "Sites",
     "models": "Models",
-    "primaryNavigation": "Primary navigation"
+    "primaryNavigation": "Primary navigation",
+    "compare": "Compare"
   },
   "PublicHome": {
     "eyebrow": "Public API registry · All API Hub export",
@@ -70,8 +71,14 @@
       "return": "Allow this directory site if prompted, then return here and check availability again. Quick import also requires a compatible extension version and service availability.",
       "confirm": "Open the import confirmation, inspect the site information, and save a bookmark. Enter any credentials only inside the extension."
     },
-    "copy": { "json": "Copy import JSON", "address": "Copy address" },
-    "copied": { "json": "Import JSON copied", "address": "Address copied" },
+    "copy": {
+      "json": "Copy import JSON",
+      "address": "Copy address"
+    },
+    "copied": {
+      "json": "Import JSON copied",
+      "address": "Address copied"
+    },
     "manualCopyHint": "Automatic copying is unavailable. Press Ctrl/Cmd + C to copy the selected text, or download the JSON file.",
     "offlineHint": "This file contains public site information only, with no credentials. Use a version of All API Hub that supports directory import; review the entry in the extension before saving.",
     "previewJson": "Inspect the JSON payload",
@@ -166,7 +173,11 @@
     "downloadJson": "Download single-site JSON",
     "search": "Search sites",
     "searchPlaceholder": "Search sites, domains, or API URLs",
-    "view": { "label": "Directory view", "grid": "Cards", "table": "Table" },
+    "view": {
+      "label": "Directory view",
+      "grid": "Cards",
+      "table": "Table"
+    },
     "columns": {
       "service": "Service",
       "api": "API base URL",
@@ -175,7 +186,10 @@
       "updated": "Updated",
       "action": "Actions"
     },
-    "copyBrief": { "action": "Copy", "done": "Copied" },
+    "copyBrief": {
+      "action": "Copy",
+      "done": "Copied"
+    },
     "manualAddressHint": "Press Ctrl/Cmd + C to copy the selected address.",
     "category": "Business category",
     "compatibility": "All API Hub compatibility",
@@ -188,12 +202,34 @@
     "emptyDescription": "Try another keyword or remove filters to browse the published directory.",
     "searchModels": "Search “{query}” in Models",
     "phase3": {
-      "region": "Filter and sort sites", "filters": "Filters", "drawerDescription": "Filter published sites by category, Hub support, price, and model capabilities.",
-      "price": "Comparable USD starting price", "allPrices": "Any price", "capabilities": "Model capabilities", "capHint": "Sites must support every selected capability.",
-      "stalePrice": "Price observed over 90 days ago", "referencePrice": "Includes pricing that cannot be compared directly",
-      "sort": "Sort", "clearAll": "Clear all", "reset": "Reset", "apply": "{count, plural, one {Show # site} other {Show # sites}}", "count": "Showing {filtered} of {total} published sites", "emptyRemovePrice": "{count, plural, one {Remove price filter (# match)} other {Remove price filter (# matches)}}",
-      "priceTiers": { "free": "Free ($0)", "budget": "Budget ≤ $0.50/1M", "standard": "$0.50–$2/1M", "premium": "Over $2/1M" },
-      "sorts": { "recommended": "Recommended", "updated_desc": "Recently updated", "price_asc": "Lowest starting price", "models_desc": "Most models", "hub_desc": "Hub support first" }
+      "region": "Filter and sort sites",
+      "filters": "Filters",
+      "drawerDescription": "Filter published sites by category, Hub support, price, and model capabilities.",
+      "price": "Comparable USD starting price",
+      "allPrices": "Any price",
+      "capabilities": "Model capabilities",
+      "capHint": "Sites must support every selected capability.",
+      "stalePrice": "Price observed over 90 days ago",
+      "referencePrice": "Includes pricing that cannot be compared directly",
+      "sort": "Sort",
+      "clearAll": "Clear all",
+      "reset": "Reset",
+      "apply": "{count, plural, one {Show # site} other {Show # sites}}",
+      "count": "Showing {filtered} of {total} published sites",
+      "emptyRemovePrice": "{count, plural, one {Remove price filter (# match)} other {Remove price filter (# matches)}}",
+      "priceTiers": {
+        "free": "Free ($0)",
+        "budget": "Budget ≤ $0.50/1M",
+        "standard": "$0.50–$2/1M",
+        "premium": "Over $2/1M"
+      },
+      "sorts": {
+        "recommended": "Recommended",
+        "updated_desc": "Recently updated",
+        "price_asc": "Lowest starting price",
+        "models_desc": "Most models",
+        "hub_desc": "Hub support first"
+      }
     },
     "initializingTitle": "The directory is being initialized",
     "initializingDescription": "There are no reviewed, published sites yet.",
@@ -229,7 +265,8 @@
       "siliconflow": "SiliconFlow's China platform for hosted model inference with an OpenAI-compatible API.",
       "groq": "GroqCloud hosts model inference through a documented OpenAI-compatible endpoint.",
       "together-ai": "Together AI's hosted model inference API with OpenAI client compatibility."
-    }
+    },
+    "compareSite": "Compare this site"
   },
   "PriceHistory": {
     "available": "Price trend",
@@ -255,14 +292,14 @@
     "30d": "30 days",
     "90d": "90 days",
     "all": "All",
-    "accumulating": "Published price history is accumulating."
-    ,"inputMetric": "Input price"
-    ,"outputMetric": "Output price"
-    ,"requestMetric": "Request price"
-    ,"change": "Change"
-    ,"evidence": "Evidence"
-    ,"rangeSummary": "Range {min}–{max}"
-    ,"sampling": "Sampled observations"
+    "accumulating": "Published price history is accumulating.",
+    "inputMetric": "Input price",
+    "outputMetric": "Output price",
+    "requestMetric": "Request price",
+    "change": "Change",
+    "evidence": "Evidence",
+    "rangeSummary": "Range {min}–{max}",
+    "sampling": "Sampled observations"
   },
   "Common": {
     "close": "Close"
@@ -273,10 +310,82 @@
     "shellTitle": "AI API Directory Admin",
     "shellOnly": "Shell only",
     "notReady": "Admin authentication, RBAC, content editing, review, and publishing workflows are intentionally reserved for later specs.",
-    "auth": {"title":"Admin verification","verified":"Verified","subtitle":"Enter the review token to open the candidate queue.","tokenLabel":"Access token","tokenPlaceholder":"Paste your token","showToken":"Show token","hideToken":"Hide token","submit":"Verify and open workspace","submitting":"Verifying…","invalidToken":"Access token is invalid. Check it and try again.","serverUnconfiguredTitle":"Admin login is not enabled","serverUnconfiguredDesc":"The server has not configured an admin access key. Contact the deployment maintainer, then refresh this page.","recheck":"Check again","checking":"Checking…","networkError":"Verification is temporarily unavailable. Try again.","sessionExpired":"Your session expired. Verify the access token again to continue.","logout":"Sign out"},
-    "queue": {"title":"Candidate review queue","subtitle":"Review extension submissions and confirm zero-secret compliance before publishing.","refresh":"Refresh queue","loading":"Loading","pending":"Pending","approved":"Approved","rejected":"Rejected","sourceLabel":"Source","domainLabel":"Domain","endpointsLabel":"Endpoints","siteTypeLabel":"Site type","submittedAtLabel":"Submitted","zeroSecretPass":"Zero-secret check passed","zeroSecretReason":"Zero-secret check passed","zeroSecretFail":"Sensitive field detected. Publishing is blocked.","approve":"Approve and publish","approving":"Publishing…","reject":"Reject with reason","approveSuccess":"Approved and published: {domain}","rejectSuccess":"Rejected: {domain}","conflictNotice":"This batch changed state. The queue has been refreshed.","actionFailed":"Could not submit the review. The batch was not changed. Try again.","noSecretHint":"Publishing is disabled until the zero-secret check passes.","unknownDomain":"Unknown domain","contents":"{sites} sites · {endpoints} endpoints · {models} models · {prices} prices","riskItems":"{count} risk items"},
-    "rejectDialog": {"title":"Reject candidate batch","description":"Give a reason for rejecting {domain}.","presetsLabel":"Common reasons","presets":["Incomplete information","Not publicly available","Invalid or unreachable endpoint","Possible sensitive information","Duplicate submission"],"reasonLabel":"Reason","reasonPlaceholder":"Explain what needs attention","reasonRequired":"Enter a rejection reason.","confirm":"Confirm rejection","submitting":"Rejecting…","cancel":"Cancel"},
-    "empty": {"pendingTitle":"No pending candidate batches","pendingDesc":"New submissions from the All API Hub extension will appear here.","approvedTitle":"No approved records","approvedDesc":"Approved batches will be archived here.","rejectedTitle":"No rejected records","rejectedDesc":"Rejected batches will be archived here.","backToPending":"View pending queue","filteredTitle":"No batches match these filters","filteredDesc":"There are {total} batches in this tab. Adjust or clear filters to view them."},
+    "auth": {
+      "title": "Admin verification",
+      "verified": "Verified",
+      "subtitle": "Enter the review token to open the candidate queue.",
+      "tokenLabel": "Access token",
+      "tokenPlaceholder": "Paste your token",
+      "showToken": "Show token",
+      "hideToken": "Hide token",
+      "submit": "Verify and open workspace",
+      "submitting": "Verifying…",
+      "invalidToken": "Access token is invalid. Check it and try again.",
+      "serverUnconfiguredTitle": "Admin login is not enabled",
+      "serverUnconfiguredDesc": "The server has not configured an admin access key. Contact the deployment maintainer, then refresh this page.",
+      "recheck": "Check again",
+      "checking": "Checking…",
+      "networkError": "Verification is temporarily unavailable. Try again.",
+      "sessionExpired": "Your session expired. Verify the access token again to continue.",
+      "logout": "Sign out"
+    },
+    "queue": {
+      "title": "Candidate review queue",
+      "subtitle": "Review extension submissions and confirm zero-secret compliance before publishing.",
+      "refresh": "Refresh queue",
+      "loading": "Loading",
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "sourceLabel": "Source",
+      "domainLabel": "Domain",
+      "endpointsLabel": "Endpoints",
+      "siteTypeLabel": "Site type",
+      "submittedAtLabel": "Submitted",
+      "zeroSecretPass": "Zero-secret check passed",
+      "zeroSecretReason": "Zero-secret check passed",
+      "zeroSecretFail": "Sensitive field detected. Publishing is blocked.",
+      "approve": "Approve and publish",
+      "approving": "Publishing…",
+      "reject": "Reject with reason",
+      "approveSuccess": "Approved and published: {domain}",
+      "rejectSuccess": "Rejected: {domain}",
+      "conflictNotice": "This batch changed state. The queue has been refreshed.",
+      "actionFailed": "Could not submit the review. The batch was not changed. Try again.",
+      "noSecretHint": "Publishing is disabled until the zero-secret check passes.",
+      "unknownDomain": "Unknown domain",
+      "contents": "{sites} sites · {endpoints} endpoints · {models} models · {prices} prices",
+      "riskItems": "{count} risk items"
+    },
+    "rejectDialog": {
+      "title": "Reject candidate batch",
+      "description": "Give a reason for rejecting {domain}.",
+      "presetsLabel": "Common reasons",
+      "presets": [
+        "Incomplete information",
+        "Not publicly available",
+        "Invalid or unreachable endpoint",
+        "Possible sensitive information",
+        "Duplicate submission"
+      ],
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "Explain what needs attention",
+      "reasonRequired": "Enter a rejection reason.",
+      "confirm": "Confirm rejection",
+      "submitting": "Rejecting…",
+      "cancel": "Cancel"
+    },
+    "empty": {
+      "pendingTitle": "No pending candidate batches",
+      "pendingDesc": "New submissions from the All API Hub extension will appear here.",
+      "approvedTitle": "No approved records",
+      "approvedDesc": "Approved batches will be archived here.",
+      "rejectedTitle": "No rejected records",
+      "rejectedDesc": "Rejected batches will be archived here.",
+      "backToPending": "View pending queue",
+      "filteredTitle": "No batches match these filters",
+      "filteredDesc": "There are {total} batches in this tab. Adjust or clear filters to view them."
+    },
     "filters": {
       "searchPlaceholder": "Site, domain or ID",
       "kindLabel": "Candidate type",
@@ -451,8 +560,14 @@
       "comparisonTitle": "{model} API pricing comparison | AI API Directory",
       "comparisonDescription": "Compare public {model} API prices, billing units, and observation dates from published sites.",
       "offer": {
-        "input": { "name": "{model} input price at {site}", "unit": "per 1 million tokens (input)" },
-        "output": { "name": "{model} output price at {site}", "unit": "per 1 million tokens (output)" }
+        "input": {
+          "name": "{model} input price at {site}",
+          "unit": "per 1 million tokens (input)"
+        },
+        "output": {
+          "name": "{model} output price at {site}",
+          "unit": "per 1 million tokens (output)"
+        }
       }
     },
     "count": "{count, plural, one {# published model} other {# published models}}",
@@ -465,22 +580,132 @@
     "copyRouteId": "Copy route ID",
     "copiedRouteId": "Route ID copied",
     "notComparable": "Not directly comparable",
-    "sort": { "label": "Sort by", "sites": "Most sites", "input": "Lowest input price", "context": "Largest context", "observed": "Recently observed" },
-    "filters": {
-      "regionLabel": "Filter and sort models", "drawerButton": "Filters", "drawerDescription": "Filter by family, capabilities, price, context, and comparability.",
-      "family": "Model family", "all": "All", "allFamilies": "All families", "allPrices": "Any price", "allContexts": "Any context", "capabilities": "Capabilities", "price": "Input price (comparable USD)",
-      "context": "Context window", "sort": "Sort", "clearAll": "Clear all", "reset": "Reset", "apply": "{count, plural, one {Show # model} other {Show # models}}", "emptyRemovePrice": "{count, plural, one {Remove price filter (# match)} other {Remove price filter (# matches)}}", "emptyIncludeNonComparable": "Include non-comparable and unpriced ({count})",
-      "count": "Showing {filtered} of {total} models", "andHint": "Models must support every selected capability.",
-      "removeFilter": "Remove {value} filter",
-      "priceTiers": { "free": "Free ($0)", "budget": "Budget ≤ $0.50/1M", "standard": "$0.50–$2/1M", "premium": "Over $2/1M" },
-      "contexts": { "lt_32k": "< 32K", "gte_32k": "≥ 32K", "gte_128k": "≥ 128K", "gte_1m": "≥ 1M" }
+    "sort": {
+      "label": "Sort by",
+      "sites": "Most sites",
+      "input": "Lowest input price",
+      "context": "Largest context",
+      "observed": "Recently observed"
     },
-    "columns": { "model": "Model", "sites": "Sites", "input": "Input price / 1M", "output": "Output price / 1M", "outputContext": "Output / context", "context": "Context window" },
-    "extraCurrencies": "Also quoted in {currencies}", "contextTokens": "tokens",
+    "filters": {
+      "regionLabel": "Filter and sort models",
+      "drawerButton": "Filters",
+      "drawerDescription": "Filter by family, capabilities, price, context, and comparability.",
+      "family": "Model family",
+      "all": "All",
+      "allFamilies": "All families",
+      "allPrices": "Any price",
+      "allContexts": "Any context",
+      "capabilities": "Capabilities",
+      "price": "Input price (comparable USD)",
+      "context": "Context window",
+      "sort": "Sort",
+      "clearAll": "Clear all",
+      "reset": "Reset",
+      "apply": "{count, plural, one {Show # model} other {Show # models}}",
+      "emptyRemovePrice": "{count, plural, one {Remove price filter (# match)} other {Remove price filter (# matches)}}",
+      "emptyIncludeNonComparable": "Include non-comparable and unpriced ({count})",
+      "count": "Showing {filtered} of {total} models",
+      "andHint": "Models must support every selected capability.",
+      "removeFilter": "Remove {value} filter",
+      "priceTiers": {
+        "free": "Free ($0)",
+        "budget": "Budget ≤ $0.50/1M",
+        "standard": "$0.50–$2/1M",
+        "premium": "Over $2/1M"
+      },
+      "contexts": {
+        "lt_32k": "< 32K",
+        "gte_32k": "≥ 32K",
+        "gte_128k": "≥ 128K",
+        "gte_1m": "≥ 1M"
+      }
+    },
+    "columns": {
+      "model": "Model",
+      "sites": "Sites",
+      "input": "Input price / 1M",
+      "output": "Output price / 1M",
+      "outputContext": "Output / context",
+      "context": "Context window"
+    },
+    "extraCurrencies": "Also quoted in {currencies}",
+    "contextTokens": "tokens",
     "comparableOfferCount": "{count, plural, one {# comparable offer} other {# comparable offers}}",
     "directory": "Directory",
-    "compare": {"comparableSection": "Comparable token pricing (per 1M tokens)", "unitLabel": "per 1M tokens", "referenceSection": "Other billing units and unpriced offers", "currencyAll": "All currencies", "lowestInput": "Lowest input", "lowestOutput": "Lowest output", "comparableSites": "Comparable sites", "additionalCurrencies": "Other currencies: {currencies}", "siteColumn": "Site", "billingColumn": "Billing and evidence", "actionColumn": "Actions", "notComparable": "Not directly comparable", "lowest": "Lowest", "lowestStale": "Lowest · older", "lowestRecent": "Lowest recent", "allOutdatedNotice": "All comparable observations are over 90 days old. Confirm current rates in each site's console before use.", "sort": {"label": "Sort by", "input": "Input price", "output": "Output price", "blended": "Blended estimate", "observed": "Latest observation"}, "latestObservation": "Latest observation", "singleSiteNotice": "Only one published site currently lists this model.", "allNonComparableNotice": "Published offers use different billing units or have no public token prices, so they cannot be ranked directly.", "staleAging": ">30d", "staleOutdated": "Outdated (>90d)", "details": "Details", "exportToHub": "Export to Hub"},
-    "empty": {"globalTitle": "No published model pricing yet", "globalDesc": "Public sites are live. Model comparison will appear here once reviewed model and pricing observations are published.", "browseSites": "Browse published sites", "filteredTitle": "No models match these filters", "clear": "Clear filters", "searchInSites": "Search “{query}” in the site directory", "notFoundTitle": "Model not found", "notFoundDesc": "This model key does not exist or has no reviewed, published site observations yet.", "allModels": "View all models"}
+    "compare": {
+      "comparableSection": "Comparable token pricing (per 1M tokens)",
+      "unitLabel": "per 1M tokens",
+      "referenceSection": "Other billing units and unpriced offers",
+      "currencyAll": "All currencies",
+      "lowestInput": "Lowest input",
+      "lowestOutput": "Lowest output",
+      "comparableSites": "Comparable sites",
+      "additionalCurrencies": "Other currencies: {currencies}",
+      "siteColumn": "Site",
+      "billingColumn": "Billing and evidence",
+      "actionColumn": "Actions",
+      "notComparable": "Not directly comparable",
+      "lowest": "Lowest",
+      "lowestStale": "Lowest · older",
+      "lowestRecent": "Lowest recent",
+      "allOutdatedNotice": "All comparable observations are over 90 days old. Confirm current rates in each site's console before use.",
+      "sort": {
+        "label": "Sort by",
+        "input": "Input price",
+        "output": "Output price",
+        "blended": "Blended estimate",
+        "observed": "Latest observation"
+      },
+      "latestObservation": "Latest observation",
+      "singleSiteNotice": "Only one published site currently lists this model.",
+      "allNonComparableNotice": "Published offers use different billing units or have no public token prices, so they cannot be ranked directly.",
+      "staleAging": ">30d",
+      "staleOutdated": "Outdated (>90d)",
+      "details": "Details",
+      "exportToHub": "Export to Hub",
+      "eyebrow": "Single-model comparison",
+      "catalogLink": "Model catalog",
+      "historyWindow": "History",
+      "currency": "Currency",
+      "hiddenCurrency": "Showing {currency} offers; {count, plural, one {# offer} other {# offers}} in {currencies} hidden.",
+      "showAllCurrencies": "Show all currencies",
+      "offersTitle": "Offers by site",
+      "instantHint": "Changes apply instantly · the URL keeps sort and currency",
+      "routeColumn": "Route ID",
+      "inputColumn": "Input / 1M",
+      "outputColumn": "Output / 1M",
+      "trendColumn": "Price trend",
+      "listedCurrency": "shown in listed currency",
+      "observationCount": "{count, plural, one {# offer} other {# offers}}",
+      "noConversion": "per 1M tokens · no FX conversion",
+      "observations": "Observations",
+      "hideObservations": "Hide observations"
+    },
+    "empty": {
+      "globalTitle": "No published model pricing yet",
+      "globalDesc": "Public sites are live. Model comparison will appear here once reviewed model and pricing observations are published.",
+      "browseSites": "Browse published sites",
+      "filteredTitle": "No models match these filters",
+      "clear": "Clear filters",
+      "searchInSites": "Search “{query}” in the site directory",
+      "notFoundTitle": "Model not found",
+      "notFoundDesc": "This model key does not exist or has no reviewed, published site observations yet.",
+      "allModels": "View all models"
+    },
+    "reason": {
+      "per_request": "Priced per request",
+      "non_standard": "Non-standard billing",
+      "no_public_price": "No public price"
+    },
+    "offers": {
+      "title": "Offers by site",
+      "expand": "Expand offers",
+      "collapse": "Collapse offers",
+      "openWorkspace": "Open in comparison workspace",
+      "empty": "No directly comparable per-token offer for this model."
+    },
+    "keyboardHint": "Press / or ⌘K to search · ↑↓ to move · Enter for details · Space to expand offers"
   },
   "Metadata": {
     "siteName": "AI API Directory",
@@ -549,7 +774,10 @@
       "verification": "Verification",
       "models": "Models & pricing",
       "coverage": "Model coverage",
-      "import": "Import into All API Hub"
+      "import": "Import into All API Hub",
+      "identicalCount": "{count} identical rows",
+      "expand": "Expand",
+      "collapse": "Collapse"
     },
     "row": {
       "website": "Website",
@@ -612,12 +840,12 @@
     },
     "coverage": {
       "summary": "{models} models · {shared} shared by all · {unique} on one site only",
-    "model": "Model",
-    "coverageLabel": "Coverage",
+      "model": "Model",
+      "coverageLabel": "Coverage",
       "all": "All {count}",
       "shared": "Shared by all ({count})",
       "covered": "{covered}/{total} sites",
-    "coveredCompact": "{covered}/{total}",
+      "coveredCompact": "{covered}/{total}",
       "sharedEmptyTitle": "No model is offered by all selected sites",
       "sharedEmptyDesc": "Show all models to compare coverage differences.",
       "showAll": "Show all {count} models",
@@ -628,13 +856,19 @@
       "showMore": "Show {count} more models",
       "capNote": "Showing the top {count} models by coverage.",
       "currencyNote": "Prices are shown in each site's quoted currency. No conversion or cross-currency ranking is applied.",
-      "openModel": "View model pricing"
+      "openModel": "View model pricing",
+      "searchPlaceholder": "Search models",
+      "scope": "Coverage scope",
+      "noMatchTitle": "No matching models",
+      "noMatchDesc": "Try another keyword or clear the search.",
+      "clearSearch": "Clear search"
     },
     "import": {
       "desc": "Each site is imported separately. Import opens a confirmation in the extension; nothing is saved or sent without your confirmation.",
       "viewSite": "View site details",
       "button": "Import into All API Hub",
-      "unverified": "All API Hub compatibility for this site has not been verified."
+      "unverified": "All API Hub compatibility for this site has not been verified.",
+      "short": "Import"
     },
     "allSites": "All sites",
     "matrix": {
@@ -649,6 +883,58 @@
       "title": "Compare {names} | AI API Directory",
       "titleFallback": "Compare sites | AI API Directory",
       "description": "Compare endpoints, All API Hub compatibility, verification, and public model prices for {count} sites."
+    },
+    "slot": {
+      "label": "Slot {index}",
+      "title": "Comparison slots",
+      "titleHint": "Search from an empty slot · replace, reorder, or remove any filled slot (up to {max})",
+      "addSite": "Add site",
+      "addHint": "Search name, domain, or category",
+      "limitHint": "Compare up to {max} sites. Remove one to add another.",
+      "swap": "Replace {name}",
+      "moveLeft": "Move {name} left one column",
+      "moveRight": "Move {name} right one column",
+      "remove": "Remove {name}",
+      "modelStat": "{models, plural, one {# model} other {# models}} · {comparable} comparable",
+      "pickerTitle": "Choose a site to compare",
+      "searchPlaceholder": "Search name, domain, or category",
+      "clearSearch": "Clear search",
+      "noMatches": "No matching sites. Try a name, domain, or category.",
+      "availableSites": "Available sites",
+      "current": "Current",
+      "choiceModels": "{count, plural, one {# model} other {# models}}",
+      "keyboardHint": "↑↓ move · Enter add · Esc close",
+      "availableCount": "{count} available",
+      "closePicker": "Close site picker"
+    },
+    "workspace": {
+      "eyebrow": "Comparison workspace",
+      "subtitle": "Place 2–4 sites into the slots, then read endpoints, All API Hub compatibility, verification, and model prices row by row. Add, replace, and reorder without leaving this page.",
+      "selected": "Selected",
+      "selectedHint": "Up to 4 sites side by side",
+      "sharedHint": "{count} models across this selection",
+      "currencyHint": "No FX conversion",
+      "latestHint": "{count}/{total} sites with published models",
+      "presetsTitle": "Popular comparisons",
+      "presetsHint": "One tap",
+      "presetShared": "{count, plural, one {# shared model} other {# shared models}}",
+      "fill": "Fill",
+      "emptyEyebrow": "Start with one site",
+      "emptyTitle": "The comparison takes shape as you go",
+      "emptyDesc": "No directory checkbox mode and no waiting for two picks. Search from any empty slot; the first column fills with complete attributes and the second slot recommends similar sites.",
+      "searchSites": "Search sites",
+      "oneTitle": "1 site selected",
+      "oneDesc": "Add one more site to reveal row-by-row differences and price comparison.",
+      "suggested": "Suggested",
+      "diffNeedsTwo": "Add a second site to filter identical rows",
+      "hiddenCount": "{count} hidden",
+      "matrixTitle": "Row-by-row comparison",
+      "matrixHint": "{count} sites side by side"
+    },
+    "hintClose": "Close explanation",
+    "mobilePair": {
+      "label": "Two-site focus",
+      "note": "2 sites side by side on mobile; switch the pair above"
     }
   },
   "Theme": {

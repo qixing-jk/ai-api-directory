@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { AppLink } from "~/components/navigation/app-link";
@@ -55,24 +55,32 @@ function CoverageCell({
     );
   }
   const warning = cell.tone === "warning" || cell.freshness === "aging" || cell.freshness === "outdated";
+  const unit = cell.unitLabel;
   return (
     <div
       data-testid={ids.coverageCell(slug, modelKey)}
       className="min-w-0 text-xs leading-5"
     >
-      <p className={warning ? "text-warning" : "text-foreground"}>
-        <span className="font-mono tabular-nums">{cell.primary}</span>
+      <div className={warning ? "text-warning" : "text-foreground"}>
+        <span className="flex flex-wrap items-baseline gap-x-1 whitespace-nowrap">
+          <span className="font-mono tabular-nums">{cell.primary}</span>
+          {unit && (
+            <span className="text-[10px] font-normal text-muted-foreground">
+              {unit}
+            </span>
+          )}
+        </span>
         {cell.secondary && (
-          <span className="mt-0.5 block font-mono text-[11px] text-muted-foreground tabular-nums">
-            {cell.secondary}
+          <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1 whitespace-nowrap font-mono text-[11px] text-muted-foreground tabular-nums">
+            <span>{cell.secondary}</span>
+            {unit && (
+              <span className="text-[10px] font-normal text-muted-foreground">
+                {unit}
+              </span>
+            )}
           </span>
         )}
-        {cell.unitLabel && (
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
-            {cell.unitLabel}
-          </span>
-        )}
-      </p>
+      </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         {cell.lowest && (
           <span
@@ -110,10 +118,19 @@ export function ModelCoverage({
 }) {
   const t = useTranslations("SiteCompare");
   const [expanded, setExpanded] = useState(false);
+  const [query, setQuery] = useState("");
   const { coverage } = view;
-  const rows = coverage.rows;
+  const needle = query.trim().toLowerCase();
+  const rows = needle
+    ? coverage.rows.filter((row) =>
+        `${row.displayName} ${row.modelKey} ${row.family}`
+          .toLowerCase()
+          .includes(needle),
+      )
+    : coverage.rows;
   const visible = expanded ? rows : rows.slice(0, coverage.initialCount);
   const remaining = rows.length - visible.length;
+  const searchActive = needle.length > 0;
   const allHref = {
     pathname: "/compare" as const,
     query: filterQuery(view, "all"),
@@ -129,7 +146,7 @@ export function ModelCoverage({
       aria-labelledby="compare-coverage-heading"
       className="min-w-0"
     >
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div>
           <h2
             id="compare-coverage-heading"
@@ -145,33 +162,54 @@ export function ModelCoverage({
             })}
           </p>
         </div>
-        <div className="flex items-center gap-1">
-          <AppLink
-            href={allHref}
-            locale={locale}
-            data-testid={ids.coverageAll}
-            aria-current={coverage.filter === "all" ? "page" : undefined}
-            className={`rounded-md border px-2 py-1 text-xs ${
-              coverage.filter === "all"
-                ? "bg-primary text-primary-foreground"
-                : "bg-surface text-muted-foreground hover:text-foreground"
-            }`}
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              data-testid={ids.coverageSearch}
+              placeholder={t("coverage.searchPlaceholder")}
+              aria-label={t("coverage.searchPlaceholder")}
+              className="h-8 w-44 rounded-md border bg-surface py-1 pr-2 pl-8 text-xs"
+            />
+          </label>
+          <div
+            role="group"
+            aria-label={t("coverage.scope")}
+            className="inline-flex items-center gap-0.5 rounded-md border bg-surface-muted p-0.5"
           >
-            {t("coverage.all", { count: coverage.totalModels })}
-          </AppLink>
-          <AppLink
-            href={sharedHref}
-            locale={locale}
-            data-testid={ids.coverageShared}
-            aria-current={coverage.filter === "shared" ? "page" : undefined}
-            className={`rounded-md border px-2 py-1 text-xs ${
-              coverage.filter === "shared"
-                ? "bg-primary text-primary-foreground"
-                : "bg-surface text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {t("coverage.shared", { count: coverage.sharedModels })}
-          </AppLink>
+            <AppLink
+              href={allHref}
+              locale={locale}
+              data-testid={ids.coverageAll}
+              aria-current={coverage.filter === "all" ? "page" : undefined}
+              className={`rounded px-2 py-1 text-xs ${
+                coverage.filter === "all"
+                  ? "bg-surface font-semibold text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t("coverage.all", { count: coverage.totalModels })}
+            </AppLink>
+            <AppLink
+              href={sharedHref}
+              locale={locale}
+              data-testid={ids.coverageShared}
+              aria-current={coverage.filter === "shared" ? "page" : undefined}
+              className={`rounded px-2 py-1 text-xs ${
+                coverage.filter === "shared"
+                  ? "bg-surface font-semibold text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t("coverage.shared", { count: coverage.sharedModels })}
+            </AppLink>
+          </div>
         </div>
       </div>
       {view.notices.sitesWithoutModels.length > 0 && (
@@ -201,21 +239,41 @@ export function ModelCoverage({
           </AppLink>
         </div>
       ) : rows.length === 0 ? (
-        <div className="rounded-[10px] border border-dashed bg-surface px-5 py-10 text-center">
-          <h3 className="text-sm font-semibold">
-            {t("coverage.sharedEmptyTitle")}
-          </h3>
-          <p className="mx-auto mt-1.5 max-w-md text-xs leading-5 text-muted-foreground">
-            {t("coverage.sharedEmptyDesc")}
-          </p>
-          <AppLink
-            href={allHref}
-            locale={locale}
-            className="mt-3 inline-flex text-xs font-medium text-focus hover:underline"
-          >
-            {t("coverage.showAll", { count: coverage.totalModels })} →
-          </AppLink>
-        </div>
+        searchActive ? (
+          <div className="rounded-[10px] border border-dashed bg-surface px-5 py-10 text-center">
+            <h3 className="text-sm font-semibold">
+              {t("coverage.noMatchTitle")}
+            </h3>
+            <p className="mx-auto mt-1.5 max-w-md text-xs leading-5 text-muted-foreground">
+              {t("coverage.noMatchDesc")}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={() => setQuery("")}
+            >
+              {t("coverage.clearSearch")}
+            </Button>
+          </div>
+        ) : (
+          <div className="rounded-[10px] border border-dashed bg-surface px-5 py-10 text-center">
+            <h3 className="text-sm font-semibold">
+              {t("coverage.sharedEmptyTitle")}
+            </h3>
+            <p className="mx-auto mt-1.5 max-w-md text-xs leading-5 text-muted-foreground">
+              {t("coverage.sharedEmptyDesc")}
+            </p>
+            <AppLink
+              href={allHref}
+              locale={locale}
+              className="mt-3 inline-flex text-xs font-medium text-focus hover:underline"
+            >
+              {t("coverage.showAll", { count: coverage.totalModels })} →
+            </AppLink>
+          </div>
+        )
       ) : (
         <>
           <div className="hidden overflow-hidden rounded-[10px] border bg-surface shadow-xs md:block">

@@ -26,6 +26,7 @@ import type {
   CompareSectionViewModel,
   CompareSiteViewModel,
   ComparisonChoice,
+  ComparisonPreset,
   ModelCoverageCellViewModel,
   ModelCoverageRowViewModel,
   SiteComparisonContext,
@@ -72,6 +73,7 @@ function hostnameOf(url: string) {
 }
 
 function sameRow(values: CompareCellViewModel[]) {
+  if (values.length < 2) return false;
   const signatures = values.map(
     (value) =>
       `${value.display ?? ""}\u0000${value.secondary ?? ""}\u0000${value.missing ? "1" : "0"}`,
@@ -502,10 +504,45 @@ function coverageCell(
   };
 }
 
+function buildPresets(
+  sites: readonly { slug: string; name: string; models?: readonly { modelKey: string }[] }[],
+): ComparisonPreset[] {
+  const modelKeys = new Map<string, Set<string>>();
+  for (const site of sites) {
+    modelKeys.set(
+      site.slug,
+      new Set((site.models ?? []).map((model) => model.modelKey)),
+    );
+  }
+  const pairs: ComparisonPreset[] = [];
+  for (let left = 0; left < sites.length; left += 1) {
+    for (let right = left + 1; right < sites.length; right += 1) {
+      const leftKeys = modelKeys.get(sites[left]!.slug)!;
+      const rightKeys = modelKeys.get(sites[right]!.slug)!;
+      let shared = 0;
+      for (const key of leftKeys) if (rightKeys.has(key)) shared += 1;
+      pairs.push({
+        slugs: [sites[left]!.slug, sites[right]!.slug],
+        names: [sites[left]!.name, sites[right]!.name],
+        sharedModelCount: shared,
+      });
+    }
+  }
+  return pairs
+    .filter((pair) => pair.sharedModelCount > 0)
+    .sort(
+      (left, right) =>
+        right.sharedModelCount - left.sharedModelCount ||
+        left.names[0]!.localeCompare(right.names[0]!) ||
+        left.names[1]!.localeCompare(right.names[1]!),
+    )
+    .slice(0, 3);
+}
+
 /**
  * Reads the public directory once and builds the comparison for the requested
- * slugs. Returns a context even when fewer than two sites remain so the page
- * can render the picker instead.
+ * slugs. Returns a context even when no site is selected so the page can
+ * render the empty slot workspace.
  */
 export async function readSiteComparisonContext(
   locale: LocaleCode,
@@ -519,11 +556,20 @@ export async function readSiteComparisonContext(
   const query = readSiteComparisonQuery(params, (slug) =>
     directorySites.has(slug),
   );
-  const choices: ComparisonChoice[] = directory.sites.map((site) => ({
-    slug: site.slug,
-    name: site.name,
-    hostname: hostnameOf(site.homepageUrl),
-  }));
+  const choices: ComparisonChoice[] = directory.sites.map((site) => {
+    const hostname = hostnameOf(site.homepageUrl);
+    const categoryLabel = messages.Directory.categories[site.siteCategory];
+    return {
+      slug: site.slug,
+      name: site.name,
+      hostname,
+      category: site.siteCategory,
+      categoryLabel,
+      modelCount: site.models?.length ?? 0,
+      hubSupport: site.allApiHub.supportStatus,
+      searchText: `${site.name} ${hostname} ${categoryLabel} ${site.slug}`.toLowerCase(),
+    };
+  });
   const shareParams = writeSiteComparisonQuery(new URLSearchParams(), {
     slugs: query.slugs,
     differencesOnly: query.differencesOnly,
@@ -541,8 +587,16 @@ export async function readSiteComparisonContext(
     const site = directorySites.get(slug);
     return site ? [site] : [];
   });
-  if (selected.length < 2) {
-    return { view: null, choices, publishedCount: directory.sites.length, query, shareUrl };
+  const presets = buildPresets(directory.sites);
+  if (selected.length < 1) {
+    return {
+      view: null,
+      choices,
+      presets,
+      publishedCount: directory.sites.length,
+      query,
+      shareUrl,
+    };
   }
 
   const formattingLocale = getLocaleByCode(locale)?.formattingLocale ?? locale;
@@ -559,6 +613,7 @@ export async function readSiteComparisonContext(
       name: site.name,
       hostname: base.hostname,
       summary: base.summary,
+      category: site.siteCategory,
       categoryLabel: messages.Directory.categories[site.siteCategory],
       hubSupport: site.allApiHub.supportStatus,
       hubLabel: messages.Directory.hub[site.allApiHub.supportStatus],
@@ -660,7 +715,14 @@ export async function readSiteComparisonContext(
     generatedAt: referenceAt,
     shareUrl,
   };
-  return { view, choices, publishedCount: directory.sites.length, query, shareUrl };
+  return {
+    view,
+    choices,
+    presets,
+    publishedCount: directory.sites.length,
+    query,
+    shareUrl,
+  };
 }
 
 export async function readSiteComparison(

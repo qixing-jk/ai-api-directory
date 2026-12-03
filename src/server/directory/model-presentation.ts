@@ -1,3 +1,4 @@
+import { normalizeCapabilities } from "~/contracts/public/directory-filters";
 import { isDirectlyComparableOffer, classifyObservationFreshness, selectPrimaryCurrency, sortComparableOffers, sortReferenceOffers, summarizeDirectoryPrices, type ModelOfferSortMode } from "~/domain/directory/model-pricing";
 import { loadPublicDirectory } from "./published-source";
 import type { ModelCatalogItemViewModel, ModelOfferViewModel, ModelComparisonViewModel } from "~/view-models/models";
@@ -35,6 +36,26 @@ export async function readModelCatalog(): Promise<{ items: ModelCatalogItemViewM
         latestObservedTime = observedTime;
       }
     }
+    const priced = offers.flatMap(({ model }) => (model.price ? [model.price] : []));
+    const reason = comparableOffers.length > 0
+      ? undefined
+      : priced.some((price) => price.billingUnit === "per_request")
+        ? "per_request" as const
+        : priced.some((price) => price.billingUnit !== "per_1m_tokens" || !price.isComparableTokenPrice)
+          ? "non_standard" as const
+          : "no_public_price" as const;
+    const catalogOffers = offers.map(({ site, model, comparable, age }) => ({
+      siteSlug: site.slug,
+      siteName: site.name,
+      category: site.siteCategory,
+      routeModelId: model.routeModelId,
+      currency: model.price?.currency,
+      inputPer1M: model.price?.inputPer1M,
+      outputPer1M: model.price?.outputPer1M,
+      observedAt: model.price?.observedAt,
+      comparable,
+      age,
+    }));
     return {
       modelKey, displayName: first.displayName, family: first.family,
       capabilities: [...new Set(offers.flatMap(({ model }) => model.capabilities))],
@@ -51,6 +72,8 @@ export async function readModelCatalog(): Promise<{ items: ModelCatalogItemViewM
       contextWindow: Math.max(...offers.flatMap(({ model }) => model.contextWindow ? [model.contextWindow] : [0])) || undefined,
       latestObservedAt,
       pricing,
+      offers: catalogOffers,
+      reason,
       searchText: `${first.displayName} ${modelKey} ${first.family} ${offers.map(({ site, model }) => `${site.name} ${model.routeModelId}`).join(" ")}`.toLowerCase(),
     } satisfies ModelCatalogItemViewModel;
   }).sort((a, b) => b.siteCount - a.siteCount || b.comparableCount - a.comparableCount || a.displayName.localeCompare(b.displayName));
@@ -59,10 +82,17 @@ export async function readModelCatalog(): Promise<{ items: ModelCatalogItemViewM
 
 export async function readModelComparison(modelKey: string, sortMode: ModelOfferSortMode = "input_asc", window: PriceHistoryWindow = "90d"): Promise<ModelComparisonViewModel | null> {
   const [{ directory }, history] = await Promise.all([loadPublicDirectory(), readPublishedObservationPriceHistory()]);
+  const ranges: PriceHistoryWindow[] = ["30d", "90d", "all"];
   const offers = directory.sites.flatMap((site) => (site.models ?? []).filter((model) => model.modelKey === modelKey).map((model) => ({
     site, model, comparable: isDirectlyComparableOffer(model.price),
     age: model.price ? classifyObservationFreshness(model.price.observedAt, directory.generatedAt) : "fresh" as const,
     priceHistory: historyFor(history, model, site.slug, window, directory.generatedAt),
+    priceHistoryByRange: Object.fromEntries(
+      ranges.map((range) => [
+        range,
+        historyFor(history, model, site.slug, range, directory.generatedAt),
+      ]),
+    ) as Record<PriceHistoryWindow, ReturnType<typeof historyFor>>,
   })));
   const allComparable = offers.filter((offer) => offer.comparable);
   const primaryCurrency = selectPrimaryCurrency(allComparable.map((offer) => offer.model.price!.currency));
@@ -72,7 +102,36 @@ export async function readModelComparison(modelKey: string, sortMode: ModelOffer
     allComparable.filter((offer) => offer.model.price?.currency === currency),
     sortMode,
   ));
-  const referenceOffers = sortReferenceOffers(offers.filter((offer) => !offer.comparable));
+  const sortRanks = new Map<string, { input: number; output: number; blended: number; observed: number }>();
+  for (const currency of currencyKeys) {
+    const group = allComparable.filter((offer) => offer.model.price?.currency === currency);
+    const modes: Record<keyof { input: number; output: number; blended: number; observed: number }, ModelOfferSortMode> = {
+      input: "input_asc",
+      output: "output_asc",
+      blended: "blended_asc",
+      observed: "observed_desc",
+    };
+    for (const [rankKey, mode] of Object.entries(modes) as [
+      "input" | "output" | "blended" | "observed",
+      ModelOfferSortMode,
+    ][]) {
+      sortComparableOffers(group, mode).forEach((offer, index) => {
+        const key = `${offer.site.slug}:${offer.model.routeModelId}`;
+        const ranks = sortRanks.get(key) ?? { input: 0, output: 0, blended: 0, observed: 0 };
+        ranks[rankKey] = index;
+        sortRanks.set(key, ranks);
+      });
+    }
+  }
+  const offersWithRanks = offers.map((offer) =>
+    offer.comparable
+      ? {
+          ...offer,
+          sortRanks: sortRanks.get(`${offer.site.slug}:${offer.model.routeModelId}`),
+        }
+      : offer,
+  );
+  const referenceOffers = sortReferenceOffers(offersWithRanks.filter((offer) => !offer.comparable));
   if (offers.length === 0) return null;
   const currencies = [...new Set(allComparable.map((offer) => offer.model.price!.currency))].map((currency) => {
     const currencyOffers = allComparable.filter((offer) => offer.model.price?.currency === currency);
@@ -87,17 +146,26 @@ export async function readModelComparison(modelKey: string, sortMode: ModelOffer
       latestObservedAt: currencyOffers.map(({ model }) => model.price!.observedAt).sort().at(-1),
     };
   }).sort((left, right) => Number(right.currency === primaryCurrency) - Number(left.currency === primaryCurrency) || left.currency.localeCompare(right.currency));
+  const rankedOffers = new Map(
+    offersWithRanks.map((offer) => [
+      `${offer.site.slug}:${offer.model.routeModelId}`,
+      offer,
+    ]),
+  );
+  const rankedComparable = comparableOffers.map(
+    (offer) => rankedOffers.get(`${offer.site.slug}:${offer.model.routeModelId}`)!,
+  );
   const contexts = offers.flatMap(({ model }) => model.contextWindow ? [model.contextWindow] : []);
   return {
-    offers: [...comparableOffers, ...referenceOffers],
-    comparableOffers,
+    offers: [...rankedComparable, ...referenceOffers],
+    comparableOffers: rankedComparable,
     referenceOffers,
     currencies,
     primaryCurrency,
     siteCount: new Set(offers.map(({ site }) => site.slug)).size,
     contextWindowMin: contexts.length ? Math.min(...contexts) : undefined,
     contextWindowMax: contexts.length ? Math.max(...contexts) : undefined,
-    capabilities: [...new Set(offers.flatMap(({ model }) => model.capabilities))].sort(),
+    capabilities: normalizeCapabilities(offers.flatMap(({ model }) => model.capabilities)),
     generatedAt: directory.generatedAt,
   };
 }

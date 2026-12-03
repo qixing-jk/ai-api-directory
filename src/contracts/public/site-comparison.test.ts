@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_COMPARISON_SITES,
   MIN_COMPARISON_SITES,
+  readLegacySelectionLink,
   readSiteComparisonQuery,
-  readSiteSelectionQuery,
   writeSiteComparisonQuery,
-  writeSiteSelectionQuery,
 } from "./site-comparison";
 
 const published = new Set(["openai", "groq", "siliconflow", "together-ai", "deepseek"]);
@@ -117,52 +116,32 @@ describe("site comparison query", () => {
   });
 });
 
-describe("directory site selection query", () => {
-  it("enters selection mode from select or sites", () => {
-    expect(readSiteSelectionQuery(new URLSearchParams(), isPublished).selecting).toBe(false);
-    expect(readSiteSelectionQuery(new URLSearchParams("select=1"), isPublished).selecting).toBe(true);
-    expect(readSiteSelectionQuery(new URLSearchParams("sites=openai"), isPublished).selecting).toBe(true);
+describe("legacy directory selection links", () => {
+  it("only treats select=1 or sites as a legacy comparison link", () => {
+    expect(readLegacySelectionLink(new URLSearchParams(), isPublished)).toBeNull();
+    expect(readLegacySelectionLink(new URLSearchParams("q=groq"), isPublished)).toBeNull();
+    expect(readLegacySelectionLink(new URLSearchParams("select=1"), isPublished)?.slugs).toEqual([]);
+    expect(
+      readLegacySelectionLink(new URLSearchParams("sites=openai"), isPublished)?.slugs,
+    ).toEqual(["openai"]);
   });
 
-  it("normalizes the selection against published slugs", () => {
-    const selection = readSiteSelectionQuery(
+  it("normalizes the legacy selection against published slugs", () => {
+    const selection = readLegacySelectionLink(
       new URLSearchParams("select=1&sites=groq,ghost,groq,openai"),
       isPublished,
     );
-    expect(selection.slugs).toEqual(["groq", "openai"]);
-    expect(selection.ignoredCount).toBe(1);
-    expect(selection.selecting).toBe(true);
+    expect(selection?.slugs).toEqual(["groq", "openai"]);
+    expect(selection?.ignoredCount).toBe(1);
   });
 
-  it("writes selection without touching directory filters", () => {
-    const written = writeSiteSelectionQuery(
-      new URLSearchParams("q=groq&type=inference_platform&sort=updated_desc&view=table"),
-      { slugs: ["openai", "groq"], selecting: true },
-    );
-    expect(written.get("sites")).toBe("openai,groq");
-    expect(written.get("select")).toBe("1");
-    expect(written.get("q")).toBe("groq");
-    expect(written.get("type")).toBe("inference_platform");
-    expect(written.get("sort")).toBe("updated_desc");
-    expect(written.get("view")).toBe("table");
-  });
-
-  it("clears selection keys when exiting selection mode", () => {
-    const written = writeSiteSelectionQuery(
-      new URLSearchParams("select=1&sites=openai,groq&q=groq"),
-      { slugs: [], selecting: false },
-    );
-    expect(written.has("select")).toBe(false);
-    expect(written.has("sites")).toBe(false);
-    expect(written.get("q")).toBe("groq");
-  });
-
-  it("keeps selection mode without sites when only clearing the tray", () => {
-    const written = writeSiteSelectionQuery(
-      new URLSearchParams("select=1&sites=openai"),
-      { slugs: [], selecting: true },
-    );
-    expect(written.get("select")).toBe("1");
-    expect(written.has("sites")).toBe(false);
+  it("can be written into a comparison query", () => {
+    const selection = readLegacySelectionLink(
+      new URLSearchParams("select=1&sites=openai,groq"),
+      isPublished,
+    )!;
+    expect(
+      writeSiteComparisonQuery(new URLSearchParams(), selection).toString(),
+    ).toBe("sites=openai%2Cgroq");
   });
 });

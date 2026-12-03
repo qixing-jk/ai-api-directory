@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { SiteComparison } from "~/components/compare/site-comparison";
-import { SiteComparisonPicker } from "~/components/compare/compare-picker";
 import { compareTestIds } from "~/components/compare/test-ids";
 import { DirectoryImportDialog } from "~/features/directory/import-dialog";
 import { getLocaleByCode, type LocaleCode } from "~/i18n/locales";
@@ -59,26 +58,23 @@ export default async function ComparePage({
 }) {
   const [{ locale }, search] = await Promise.all([params, searchParams]);
   const context = await readSiteComparisonContextCached(locale, toSearch(search));
-  if (!context.view) {
-    return <SiteComparisonPicker context={context} locale={locale} />;
-  }
   const t = await getTranslations({ locale, namespace: "SiteCompare" });
   const importActions = Object.fromEntries(
-    context.view.sites.map((site) => [
+    (context.view?.sites ?? []).map((site) => [
       site.slug,
       <DirectoryImportDialog
         key={site.slug}
         site={site.importSite}
         json={site.importJson}
         label={t("import.button")}
+        compactLabel={t("import.short")}
         testId={compareTestIds.importSite(site.slug)}
       />,
     ]),
   );
   return (
     <SiteComparison
-      view={context.view}
-      choices={context.choices}
+      context={context}
       locale={locale}
       importActions={importActions}
     />

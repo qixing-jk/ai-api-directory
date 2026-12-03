@@ -58,6 +58,7 @@ export type CompareSiteViewModel = {
   name: string;
   hostname: string;
   summary: string;
+  category: string;
   categoryLabel: string;
   hubSupport: DirectorySiteViewModel["hubSupport"];
   hubLabel: string;
@@ -144,11 +145,23 @@ export type ComparisonChoice = {
   slug: string;
   name: string;
   hostname: string;
+  category: string;
+  categoryLabel: string;
+  modelCount: number;
+  hubSupport: DirectorySiteViewModel["hubSupport"];
+  searchText: string;
+};
+
+export type ComparisonPreset = {
+  slugs: string[];
+  names: string[];
+  sharedModelCount: number;
 };
 
 export type SiteComparisonContext = {
   view: SiteComparisonViewModel | null;
   choices: ComparisonChoice[];
+  presets: ComparisonPreset[];
   publishedCount: number;
   query: SiteComparisonQuery;
   shareUrl: string;
