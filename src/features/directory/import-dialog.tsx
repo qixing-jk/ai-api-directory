@@ -22,10 +22,12 @@ export function DirectoryImportDialog({
   site,
   json,
   testId,
+  label,
 }: {
   site: PublicDirectorySiteDto;
   json: string;
   testId?: string;
+  label?: string;
 }) {
   const t = useTranslations("Directory");
   const [open, setOpen] = useState(false);
@@ -45,7 +47,7 @@ export function DirectoryImportDialog({
           data-testid={testId ?? ids.import(site.slug)}
           onClick={() => void importSite()}
         >
-          {t("exportToHub")}
+          {label ?? t("exportToHub")}
           <span className="sr-only">({site.name})</span>
           <ArrowUpRight className="size-3" aria-hidden="true" />
         </Button>

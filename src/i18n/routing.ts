@@ -7,6 +7,7 @@ export const routing = defineRouting({
   localePrefix: "always",
   pathnames: {
     "/": "/",
+    "/compare": "/compare",
     "/sites/[slug]": "/sites/[slug]",
     "/models": "/models",
     "/models/[modelKey]": "/models/[modelKey]",

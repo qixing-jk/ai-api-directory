@@ -20,13 +20,60 @@ import { getLocaleByCode } from "~/i18n/locales";
 import { BrandMark } from "./brand-mark";
 import { CopyControl } from "./copy-control";
 import { HubBadge, VerificationLabel } from "./site-badges";
+import { directoryCompareTestIds as compareIds } from "~/components/compare/test-ids";
+import { MAX_COMPARISON_SITES } from "~/contracts/public/site-comparison";
+import { cn } from "~/lib/cn";
 import { directoryTestIds as ids } from "./test-ids";
+
+export type DirectorySelection = {
+  selected: string[];
+  disabled: boolean;
+  describedBy?: string;
+  onToggle: (slug: string) => void;
+};
 
 type ResultsProps = {
   sites: DirectorySiteViewModel[];
   locale: LocaleCode;
   importActions?: Record<string, ReactNode>;
+  selection?: DirectorySelection;
 };
+
+function SelectionToggle({
+  site,
+  selection,
+}: {
+  site: DirectorySiteViewModel;
+  selection: DirectorySelection;
+}) {
+  const t = useTranslations("Directory.compare");
+  const checked = selection.selected.includes(site.slug);
+  const disabled = !checked && selection.disabled;
+  return (
+    <label
+      className={cn(
+        "grid size-10 shrink-0 place-items-center rounded-md",
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+      )}
+      title={disabled ? t("maxHint", { max: MAX_COMPARISON_SITES }) : undefined}
+    >
+      <input
+        type="checkbox"
+        data-testid={compareIds.selection(site.slug)}
+        checked={checked}
+        disabled={disabled}
+        aria-describedby={selection.describedBy}
+        aria-label={
+          checked
+            ? t("deselectSite", { name: site.name })
+            : t("selectSite", { name: site.name })
+        }
+        onChange={() => selection.onToggle(site.slug)}
+        className="size-[18px] cursor-pointer accent-[var(--primary)] disabled:cursor-not-allowed"
+      />
+    </label>
+  );
+}
 
 const columns = [
   { key: "service", width: "w-[16%]" },
@@ -97,7 +144,7 @@ function SiteImportLink({
   );
 }
 
-export function SiteCards({ sites, locale, importActions }: ResultsProps) {
+export function SiteCards({ sites, locale, importActions, selection }: ResultsProps) {
   const t = useTranslations("Directory");
   const formattingLocale = getLocaleByCode(locale)?.formattingLocale ?? locale;
   return (
@@ -107,10 +154,17 @@ export function SiteCards({ sites, locale, importActions }: ResultsProps) {
     >
       {sites.map((site) => (
         <li key={site.slug} data-testid={ids.row} className="min-w-0">
-          <Card className="h-full gap-4 transition-[background-color,border-color,box-shadow,translate] duration-200 hover:border-border-strong hover:bg-surface-elevated hover:shadow-sm motion-safe:hover:-translate-y-0.5">
+          <Card
+            className={cn(
+              "h-full gap-4 transition-[background-color,border-color,box-shadow,translate] duration-200 hover:border-border-strong hover:bg-surface-elevated hover:shadow-sm motion-safe:hover:-translate-y-0.5",
+              selection?.selected.includes(site.slug) &&
+                "border-brand/40 bg-brand/[0.035] hover:border-brand/50",
+            )}
+          >
             <CardHeader className="flex items-center gap-3">
               <BrandMark slug={site.slug} name={site.name} />
               <SiteName site={site} locale={locale} card />
+              {selection && <SelectionToggle site={site} selection={selection} />}
             </CardHeader>
             <CardContent className="flex flex-1 flex-col gap-3.5">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
@@ -145,19 +199,28 @@ export function SiteCards({ sites, locale, importActions }: ResultsProps) {
   );
 }
 
-export function SiteComparison({ sites, locale, importActions }: ResultsProps) {
+export function SiteComparison({ sites, locale, importActions, selection }: ResultsProps) {
   const t = useTranslations("Directory");
   return (
     <div className="overflow-hidden rounded-[10px] border bg-surface shadow-xs">
-      <Table className="min-w-[69rem] table-fixed" data-testid={ids.results}>
+      <Table
+        className={cn("table-fixed", selection ? "min-w-[72rem]" : "min-w-[69rem]")}
+        data-testid={ids.results}
+      >
         <TableCaption className="sr-only">{t("view.table")}</TableCaption>
         <colgroup>
+          {selection && <col className="w-11" />}
           {columns.map(({ key, width }) => (
             <col key={key} className={width} />
           ))}
         </colgroup>
         <TableHeader className="bg-surface-muted/60">
           <TableRow>
+            {selection && (
+              <TableHead scope="col" className="w-11 pl-3">
+                <span className="sr-only">{t("compare.region")}</span>
+              </TableHead>
+            )}
             {columns.map(({ key }) => (
               <TableHead
                 key={key}
@@ -172,6 +235,11 @@ export function SiteComparison({ sites, locale, importActions }: ResultsProps) {
         <TableBody>
           {sites.map((site) => (
             <TableRow key={site.slug} data-testid={ids.row} className="h-14">
+              {selection && (
+                <TableCell className="w-11 pl-3">
+                  <SelectionToggle site={site} selection={selection} />
+                </TableCell>
+              )}
               <TableCell className="px-3 pl-4">
                 <div className="flex items-center gap-2.5">
                   <BrandMark

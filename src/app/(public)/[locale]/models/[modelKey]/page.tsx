@@ -132,6 +132,7 @@ export default async function ModelComparisonPage({ params, searchParams }: { pa
   return <PublicPage data={structuredData}><main className="mx-auto w-full max-w-[76rem] px-4 py-6 sm:px-6">
     <nav className="mb-6 text-xs text-muted-foreground"><AppLink href="/" locale={locale}>{t("directory")}</AppLink> / <AppLink href="/models" locale={locale}>{t("title")}</AppLink> / {sample.displayName}</nav>
     <header className="mb-5 border-b pb-5"><h1 className="text-3xl font-semibold tracking-tight">{sample.displayName}</h1><code className="mt-1 inline-block font-mono text-sm text-muted-foreground">{sample.modelKey}</code><p className="mt-2 text-sm text-muted-foreground">{modelSummary}</p></header>
+    {siteCount > 1 && <AppLink href={{ pathname: "/", query: { select: "1", sites: [...new Set(comparison.offers.map(({ site }) => site.slug))].join(",") } }} locale={locale} className="mb-5 inline-flex min-h-9 items-center rounded-md border px-3 text-sm text-focus hover:bg-surface-muted">{directoryT("compareSites", { count: siteCount })}</AppLink>}
     {comparable.length > 0 && <dl className="mb-5 grid grid-cols-2 divide-x divide-y border-y sm:grid-cols-4 sm:divide-y-0">{[
       [t("compare.lowestInput"), summary?.lowestInput !== undefined && summaryCurrency ? `${formatPrice(summaryCurrency, summary.lowestInput)} / 1M` : "—"],
       [t("compare.lowestOutput"), summary?.lowestOutput !== undefined && summaryCurrency ? `${formatPrice(summaryCurrency, summary.lowestOutput)} / 1M` : "—"],

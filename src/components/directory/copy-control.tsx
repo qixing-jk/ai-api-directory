@@ -4,6 +4,7 @@ import { Check, Copy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/cn";
 import { directoryTestIds as ids } from "./test-ids";
 
 export function CopyControl({
@@ -13,6 +14,10 @@ export function CopyControl({
   compact,
   accessibleLabel,
   accessibleCopiedLabel,
+  label,
+  labelCopied,
+  manualHint,
+  className,
   children,
 }: {
   text: string;
@@ -21,6 +26,10 @@ export function CopyControl({
   compact?: boolean;
   accessibleLabel?: string;
   accessibleCopiedLabel?: string;
+  label?: string;
+  labelCopied?: string;
+  manualHint?: string;
+  className?: string;
   children?: ReactNode;
 }) {
   const t = useTranslations("Directory");
@@ -47,6 +56,8 @@ export function CopyControl({
   }
 
   const copied = state === "copied";
+  const idleLabel = label ?? t(`copy.${kind}`);
+  const doneLabel = labelCopied ?? t(`copied.${kind}`);
   return (
     <div className="min-w-0">
       <div className="flex min-w-0 items-center justify-between gap-2">
@@ -57,13 +68,14 @@ export function CopyControl({
           type="button"
           variant={compact ? "ghost" : "outline"}
           size="sm"
-          className={
+          className={cn(
             compact
               ? "directory-copy h-7 min-w-7 gap-1 px-1.5 text-xs text-muted-foreground data-[state=copied]:bg-success/10 data-[state=copied]:text-success"
-              : "directory-copy w-full data-[state=copied]:border-success/25 data-[state=copied]:bg-success/8 data-[state=copied]:text-success"
-          }
+              : "directory-copy w-full data-[state=copied]:border-success/25 data-[state=copied]:bg-success/8 data-[state=copied]:text-success",
+            className,
+          )}
           disabled={state === "copying"}
-          aria-label={copied ? accessibleCopiedLabel ?? t(`copied.${kind}`) : accessibleLabel ?? t(`copy.${kind}`)}
+          aria-label={copied ? accessibleCopiedLabel ?? doneLabel : accessibleLabel ?? idleLabel}
           onClick={copy}
         >
           {copied ? (
@@ -71,10 +83,12 @@ export function CopyControl({
           ) : (
             <Copy className="size-3.5" aria-hidden="true" />
           )}
-          <span className={compact ? "hidden sm:inline" : undefined}>
-            {compact
+          <span className={compact && !label ? "hidden sm:inline" : undefined}>
+            {compact && !label
               ? t(copied ? "copyBrief.done" : "copyBrief.action")
-              : t(copied ? `copied.${kind}` : `copy.${kind}`)}
+              : copied
+                ? doneLabel
+                : idleLabel}
           </span>
         </Button>
       </div>
@@ -87,15 +101,16 @@ export function CopyControl({
         }
       >
         {copied
-          ? t(`copied.${kind}`)
+          ? doneLabel
           : state === "manual"
-            ? t(kind === "json" ? "manualCopyHint" : "manualAddressHint")
+            ? manualHint ??
+              t(kind === "json" ? "manualCopyHint" : "manualAddressHint")
             : null}
       </p>
       {state === "manual" && (
         <div className="mt-2">
           <label htmlFor={fieldId} className="sr-only">
-            {t(`copy.${kind}`)}
+            {idleLabel}
           </label>
           <textarea
             ref={field}

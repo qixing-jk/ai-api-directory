@@ -9,7 +9,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? "50%" : undefined,
+  // The e2e suite shares one mutable observation fixture; serial local runs
+  // keep fixture setup isolated and avoid exhausting browser launches.
+  workers: process.env.CI ? "50%" : 1,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL,
@@ -22,6 +24,15 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      testIgnore: "**/compare.spec.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Runs after the shared observation fixture is stable; the comparison
+      // suite also takes the screenshot captures for this feature.
+      name: "compare",
+      testMatch: "**/compare.spec.ts",
+      dependencies: ["chromium"],
       use: { ...devices["Desktop Chrome"] },
     },
   ],

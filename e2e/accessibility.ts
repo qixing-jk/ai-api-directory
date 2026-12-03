@@ -1,10 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-export async function expectAccessible(page: Page, state: string) {
+export async function expectAccessible(
+  page: Page,
+  state: string,
+  selector?: string,
+) {
   await test.step(`Scan ${state} with axe`, async () => {
     await page.evaluate(() => document.fonts.ready);
-    const { violations } = await new AxeBuilder({ page }).analyze();
+    const builder = new AxeBuilder({ page });
+    if (selector) builder.include(selector);
+    const { violations } = await builder.analyze();
     const findings = violations.map(({ id, impact, nodes }) => ({
       id,
       impact,

@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChevronRight,
   CircleHelp,
+  Columns3,
   Cpu,
   History,
   Plug2,
@@ -29,6 +30,7 @@ import { CopyControl } from "./copy-control";
 import { OfflineImport } from "./offline-import";
 import { HubBadge, VerificationLabel } from "./site-badges";
 import { directoryTestIds as ids } from "./test-ids";
+import { directoryCompareTestIds as compareIds } from "~/components/compare/test-ids";
 
 const endpointPrefixes = {
   api: "BASE",
@@ -453,6 +455,23 @@ export function SiteDetail({
             </time>
           </li>
         </ul>
+        <div className="mt-3 sm:ml-[4.5rem]">
+          <AppLink
+            href={{
+              pathname: "/",
+              query: { select: "1", sites: model.slug },
+            }}
+            locale={locale}
+            data-testid={compareIds.relation}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border bg-surface px-2.5 text-xs font-medium transition-colors hover:bg-surface-muted"
+          >
+            <Columns3
+              className="size-3.5 text-muted-foreground"
+              aria-hidden="true"
+            />
+            {t("compare.relation")}
+          </AppLink>
+        </div>
       </header>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
         <aside

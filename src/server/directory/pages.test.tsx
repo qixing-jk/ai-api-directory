@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DirectoryBrowser } from "~/components/directory/directory-browser";
 import { directoryTestIds as ids } from "~/components/directory/test-ids";
+import { directoryCompareTestIds as compareIds } from "~/components/compare/test-ids";
 import en from "~/messages/en.json";
 import zhCN from "~/messages/zh-cn.json";
 import type { AnchorHTMLAttributes } from "react";
@@ -28,13 +29,27 @@ vi.mock("~/i18n/navigation", () => ({
   }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
     locale: string;
     href:
-      string | { pathname: string; params: { slug: string }; hash?: string };
-  }) => (
-    <a
-      href={`/${locale}${typeof href === "string" ? href : href.pathname.replace("[slug]", href.params.slug)}`}
-      {...props}
-    />
-  ),
+      | string
+      | {
+          pathname: string;
+          params?: { slug?: string; modelKey?: string };
+          query?: Record<string, string>;
+          hash?: string;
+        };
+  }) => {
+    const path =
+      typeof href === "string"
+        ? href
+        : href.pathname
+            .replace("[slug]", href.params?.slug ?? "")
+            .replace("[modelKey]", href.params?.modelKey ?? "");
+    const query =
+      typeof href === "string" || !href.query
+        ? ""
+        : `?${new URLSearchParams(href.query).toString()}`;
+    const hash = typeof href === "string" ? "" : href.hash ? `#${href.hash}` : "";
+    return <a href={`/${locale}${path}${query}${hash}`} {...props} />;
+  },
 }));
 
 describe("public directory presentation", () => {
@@ -326,6 +341,78 @@ describe("public directory presentation", () => {
     expect(
       within(screen.getByTestId(ids.ledger)).getByRole("time"),
     ).toHaveAttribute("datetime", "2026-12-01T00:00:00.000Z");
+  });
+
+
+  it("enters site comparison mode with a URL-backed selection tray", async () => {
+    navigation.query = "select=1&sites=openai,groq";
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DirectoryBrowser model={await readDirectoryViewModel("en")} locale="en" />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByTestId(compareIds.toggle)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const tray = screen.getByTestId(compareIds.tray);
+    expect(tray).toHaveTextContent("2/4 selected");
+    expect(within(tray).getByTestId(compareIds.status)).toHaveTextContent(
+      "Ready to compare 2 sites",
+    );
+    expect(
+      within(tray).getByTestId(compareIds.submit).getAttribute("href"),
+    ).toContain("/en/compare?sites=openai%2Cgroq");
+    expect(screen.getByTestId(compareIds.selection("openai"))).toBeChecked();
+    expect(screen.getByTestId(compareIds.selection("groq"))).toBeChecked();
+    expect(screen.getByTestId(compareIds.selection("openai")).closest("label")).toBeTruthy();
+  });
+
+  it("disables unselected checkboxes once four sites are chosen", async () => {
+    navigation.query = "select=1&sites=openai,groq,siliconflow,deepseek";
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DirectoryBrowser model={await readDirectoryViewModel("en")} locale="en" />
+      </NextIntlClientProvider>,
+    );
+    const tray = screen.getByTestId(compareIds.tray);
+    expect(tray).toHaveTextContent("4/4 selected");
+    expect(screen.getByTestId(compareIds.maxHint)).toBeVisible();
+    expect(screen.getByTestId(compareIds.selection("anthropic"))).toBeDisabled();
+    expect(screen.getByTestId(compareIds.selection("openai"))).toBeEnabled();
+  });
+
+  it("warns when filters hide part of the selection and keeps the selection", async () => {
+    navigation.query = "select=1&sites=openai,groq&q=groq";
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DirectoryBrowser model={await readDirectoryViewModel("en")} locale="en" />
+      </NextIntlClientProvider>,
+    );
+    const notice = screen.getByTestId(compareIds.hiddenNotice);
+    expect(notice).toHaveTextContent("1 selected site is hidden");
+    expect(screen.getByTestId(compareIds.showSelected)).toBeVisible();
+    expect(screen.getByTestId(compareIds.selection("groq"))).toBeChecked();
+    expect(screen.getAllByTestId(ids.row)).toHaveLength(1);
+  });
+
+  it("adds a checkbox column to the table view only while selecting", async () => {
+    navigation.query = "select=1&sites=openai&view=table";
+    const model = await readDirectoryViewModel("en");
+    const { rerender } = render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DirectoryBrowser model={model} locale="en" />
+      </NextIntlClientProvider>,
+    );
+    const table = screen.getByRole("table");
+    expect(within(table).getByTestId(compareIds.selection("openai"))).toBeChecked();
+    navigation.query = "view=table";
+    rerender(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DirectoryBrowser model={model} locale="en" />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByTestId(compareIds.selection("openai"))).not.toBeInTheDocument();
   });
 
   it("offers retry after a data error without exposing internal error details", async () => {

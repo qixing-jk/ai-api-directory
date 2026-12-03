@@ -11,7 +11,7 @@ import { buildPriceHistory, type PriceHistoryMetric, type PriceHistoryWindow, ty
 import { readPublishedObservationPriceHistory } from "~/server/observations/runtime-store";
 
 // Protocol labels describe the listed endpoints and come from their reviewed public docs.
-const endpointProtocols: Partial<
+export const endpointProtocols: Partial<
   Record<string, SiteDetailViewModel["protocol"]>
 > = {
   openai: "openai",
@@ -103,7 +103,7 @@ function historyFor(
   return relatedMetrics.length ? { ...primary, relatedMetrics } : primary;
 }
 
-function buildSiteViewModel(
+export function buildSiteViewModel(
   site: PublicDirectorySiteDto,
   messages: Awaited<ReturnType<typeof loadMessages>>,
   referenceAt = site.updatedAt,

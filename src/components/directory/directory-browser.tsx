@@ -2,6 +2,7 @@
 
 import {
   ChevronDown,
+  Columns3,
   Download,
   LayoutGrid,
   ListFilter,
@@ -26,13 +27,20 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "~/compone
 import type { LocaleCode } from "~/i18n/locales";
 import type { DirectoryViewModel } from "~/view-models/directory";
 import { siteFilterQuery, normalizeCapabilities, type SiteDirectoryFilters } from "~/contracts/public/directory-filters";
+import {
+  MAX_COMPARISON_SITES,
+  readSiteSelectionQuery,
+  writeSiteSelectionQuery,
+} from "~/contracts/public/site-comparison";
 import { filterDirectorySites, sortDirectorySites } from "~/domain/directory/model-pricing";
 import { DirectorySearch } from "./directory-search";
 import { AppLink } from "~/components/navigation/app-link";
 import { SiteCards, SiteComparison } from "./directory-results";
+import { CompareInstruction, CompareTray } from "./compare-selection";
 import { categoryOptions, hubOptions } from "./filter-options";
 import { JsonDownload } from "./json-download";
 import { directoryTestIds as ids } from "./test-ids";
+import { directoryCompareTestIds as compareIds } from "~/components/compare/test-ids";
 
 function DirectoryFilter({
   filter,
@@ -89,6 +97,7 @@ export function DirectoryBrowser({
   importActions?: Record<string, ReactNode>;
 }) {
   const t = useTranslations("Directory");
+  const compare = useTranslations("Directory.compare");
   const home = useTranslations("PublicHome");
   const params = useSearchParams();
   const pathname = usePathname();
@@ -102,6 +111,21 @@ export function DirectoryBrowser({
   const view = filters.view;
   const facets = useMemo(() => filterDirectorySites(model.sites, filters), [filters, model.sites]);
   const sites = sortDirectorySites(facets, filters.sort);
+  const selection = useMemo(
+    () =>
+      readSiteSelectionQuery(
+        new URLSearchParams(params.toString()),
+        (slug) => model.sites.some((site) => site.slug === slug),
+      ),
+    [params, model.sites],
+  );
+  const selectedSlugs = selection.slugs;
+  const selectedSites = selectedSlugs.flatMap(
+    (slug) => model.sites.find((site) => site.slug === slug) ?? [],
+  );
+  const hiddenSelectedCount = selectedSites.filter(
+    (site) => !facets.some((entry) => entry.slug === site.slug),
+  ).length;
   const active = [
     filters.q && { key: "q", label: filters.q },
     filters.type && { key: "type", label: t(`categories.${filters.type}`) },
@@ -135,6 +159,44 @@ export function DirectoryBrowser({
         `${pathname}${next.size ? `?${next}` : ""}`,
       );
     }
+  }
+
+  function applySelection(nextSlugs: string[], selecting: boolean, replace = false) {
+    const next = writeSiteSelectionQuery(
+      new URLSearchParams(params.toString()),
+      { slugs: nextSlugs, selecting },
+    );
+    const search = next.toString().replace(/%2C/g, ",");
+    const url = `${pathname}${next.size ? `?${search}` : ""}`;
+    window.history[replace ? "replaceState" : "pushState"](null, "", url);
+  }
+
+  function toggleSelectionMode() {
+    applySelection([], !selection.selecting);
+  }
+
+  function toggleSelection(slug: string) {
+    if (selectedSlugs.includes(slug)) {
+      applySelection(
+        selectedSlugs.filter((entry) => entry !== slug),
+        true,
+      );
+      return;
+    }
+    if (selectedSlugs.length >= MAX_COMPARISON_SITES) return;
+    applySelection([...selectedSlugs, slug], true);
+  }
+
+  function clearSelection() {
+    applySelection([], true);
+  }
+
+  function cancelSelection() {
+    applySelection([], false);
+  }
+
+  function showSelected() {
+    navigate({ q: "", type: "", hub: "", price: "", cap: "" });
   }
 
   function clearAllFilters() {
@@ -277,6 +339,19 @@ export function DirectoryBrowser({
               >
                 {t("count", { count: sites.length })}
               </p>
+              <Button
+                type="button"
+                size="sm"
+                variant={selection.selecting ? "default" : "outline"}
+                aria-pressed={selection.selecting}
+                data-testid={compareIds.toggle}
+                onClick={toggleSelectionMode}
+              >
+                <Columns3 className="size-3.5" aria-hidden="true" />
+                {selection.selecting
+                  ? compare("toggleActive", { count: selectedSlugs.length })
+                  : compare("toggle")}
+              </Button>
               <TabsList
                 aria-label={t("view.label")}
                 className="border group-data-horizontal/tabs:h-9"
@@ -308,6 +383,9 @@ export function DirectoryBrowser({
               </JsonDownload>
             </div>
           </div>
+          {selection.selecting && (
+            <CompareInstruction onCancel={cancelSelection} />
+          )}
           {active.length > 0 && model.sites.length > 0 && (
             <div
               aria-label={t("activeFilters")}
@@ -338,7 +416,7 @@ export function DirectoryBrowser({
               {view === mode && (
                 <div
                   key={JSON.stringify(filters)}
-                  className="directory-reveal"
+                  className={`directory-reveal${selection.selecting ? " pb-28" : ""}`}
                 >
                   {sites.length === 0 ? (
                     empty
@@ -347,12 +425,32 @@ export function DirectoryBrowser({
                       sites={sites}
                       locale={locale}
                       importActions={importActions}
+                      selection={
+                        selection.selecting
+                          ? {
+                              selected: selectedSlugs,
+                              disabled: selectedSlugs.length >= MAX_COMPARISON_SITES,
+                              describedBy: compareIds.maxHint,
+                              onToggle: toggleSelection,
+                            }
+                          : undefined
+                      }
                     />
                   ) : (
                     <SiteComparison
                       sites={sites}
                       locale={locale}
                       importActions={importActions}
+                      selection={
+                        selection.selecting
+                          ? {
+                              selected: selectedSlugs,
+                              disabled: selectedSlugs.length >= MAX_COMPARISON_SITES,
+                              describedBy: compareIds.maxHint,
+                              onToggle: toggleSelection,
+                            }
+                          : undefined
+                      }
                     />
                   )}
                 </div>
@@ -360,6 +458,22 @@ export function DirectoryBrowser({
             </TabsContent>
           ))}
         </Tabs>
+        {selection.selecting && (
+          <CompareTray
+            selected={selectedSites}
+            hiddenCount={hiddenSelectedCount}
+            locale={locale}
+            onRemove={(slug) =>
+              applySelection(
+                selectedSlugs.filter((entry) => entry !== slug),
+                true,
+              )
+            }
+            onClear={clearSelection}
+            onCancel={cancelSelection}
+            onShowSelected={showSelected}
+          />
+        )}
       </section>
       <Dialog open={drawerOpen} onOpenChange={(open) => { setDrawerOpen(open); if (!open) setDraft(null); }}>
         {draft && <DialogContent showCloseButton={false} className="inset-x-0 top-auto bottom-0 flex max-h-[65dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-3 overflow-hidden rounded-b-none px-5 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden">

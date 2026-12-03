@@ -21,10 +21,18 @@ vi.mock("~/components/navigation/app-link", () => ({
   }) => <a href={`/${locale}${typeof href === "string" ? href : `${href.pathname}?${new URLSearchParams(href.query).toString()}`}`} {...props} />,
 }));
 
-vi.mock("~/i18n/navigation", () => ({
-  usePathname: () => "/models",
+const navigation = vi.hoisted(() => ({
+  pathname: "/models",
+  search: "q=GPT-4.1",
 }));
-vi.mock("next/navigation", () => ({ useParams: () => ({}), useSearchParams: () => new URLSearchParams("q=GPT-4.1") }));
+
+vi.mock("~/i18n/navigation", () => ({
+  usePathname: () => navigation.pathname,
+}));
+vi.mock("next/navigation", () => ({
+  useParams: () => ({}),
+  useSearchParams: () => new URLSearchParams(navigation.search),
+}));
 
 describe("LocaleSwitcher", () => {
   it("exposes stable selectors for the trigger and locale options", async () => {
@@ -50,5 +58,20 @@ describe("LocaleSwitcher", () => {
         .getByTestId(shellTestIds.localeMenuOption("en"))
         .getAttribute("href"),
     ).toBe("/en/models?q=GPT-4.1");
+  });
+
+  it("keeps the comparison path and query when switching languages", async () => {
+    navigation.pathname = "/compare";
+    navigation.search = "sites=openai,groq&diff=1";
+    const user = userEvent.setup();
+    render(<LocaleSwitcher currentLocale="en" />);
+    await user.click(screen.getByTestId(shellTestIds.localeMenuTrigger));
+    expect(
+      screen
+        .getByTestId(shellTestIds.localeMenuOption("zh-cn"))
+        .getAttribute("href"),
+    ).toBe("/zh-cn/compare?sites=openai%2Cgroq&diff=1");
+    navigation.pathname = "/models";
+    navigation.search = "q=GPT-4.1";
   });
 });
