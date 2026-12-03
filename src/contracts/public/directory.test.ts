@@ -21,6 +21,23 @@ const site = {
   },
 };
 
+const model = {
+  modelKey: "openai-gpt-4-1-mini",
+  displayName: "GPT-4.1 mini",
+  family: "GPT-4.1",
+  capabilities: ["text", "vision"],
+  routeModelId: "gpt-4.1-mini",
+  price: {
+    currency: "USD",
+    billingUnit: "per_1m_tokens",
+    inputPer1M: 0.4,
+    outputPer1M: 1.6,
+    isComparableTokenPrice: true,
+    observedAt: "2026-12-01T00:00:00.000Z",
+    evidenceLevel: "listed",
+  },
+};
+
 describe("public site directory contract", () => {
   it("exports complete sites with independent integration metadata and API paths", () => {
     const result = publicDirectoryExportDtoSchema.parse({
@@ -35,6 +52,42 @@ describe("public site directory contract", () => {
         apiBaseUrl: "https://api.openai.com/v1/",
       }).apiBaseUrl,
     ).toBe("https://api.openai.com/v1");
+  });
+
+  it("accepts public model and price observations while preserving schema version 1", () => {
+    const result = publicDirectoryExportDtoSchema.parse({
+      schemaVersion: "1",
+      generatedAt: "2026-12-01T01:00:00.000Z",
+      sites: [{ ...site, models: [model] }],
+    });
+    expect(result.sites[0].models).toEqual([model]);
+    expect(publicDirectorySiteDtoSchema.parse(site).models).toBeUndefined();
+  });
+
+  it.each([
+    { ...model, routeModelId: "  " },
+    { ...model, capabilities: ["x".repeat(101)] },
+    { ...model, secretKey: "private" },
+    { ...model, price: { ...model.price, internalAccountId: "private" } },
+    { ...model, price: { ...model.price, observedAt: "yesterday" } },
+    { ...model, price: { ...model.price, currency: "US" } },
+    { ...model, contextWindow: 0 },
+  ])("rejects invalid or private model data: %j", (invalidModel) => {
+    expect(
+      publicDirectorySiteDtoSchema.safeParse({
+        ...site,
+        models: [invalidModel],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects duplicate model routes", () => {
+    expect(
+      publicDirectorySiteDtoSchema.safeParse({
+        ...site,
+        models: [model, model],
+      }).success,
+    ).toBe(false);
   });
 
   it("preserves case-sensitive extension adapter identifiers independently of business taxonomy", () => {

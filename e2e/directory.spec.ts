@@ -83,7 +83,9 @@ test("bridge defaults closed while offline JSON remains available", async ({
   const screenshots = join(process.cwd(), "playwright-report", "phase2-admin");
   await mkdir(screenshots, { recursive: true });
   await page.goto("/en/sites/openai");
-  await expect(page.getByText("Public registry", { exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Primary navigation" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sites", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Models", exact: true })).toBeVisible();
   await expect(page.getByTestId(ids.bridgeImport)).toBeDisabled();
   await expect(page.getByTestId(ids.bridgeStatus)).toHaveAttribute(
     "data-state",

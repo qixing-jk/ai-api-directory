@@ -21,9 +21,11 @@ import { useDirectoryImport } from "./import-action";
 export function DirectoryImportDialog({
   site,
   json,
+  testId,
 }: {
   site: PublicDirectorySiteDto;
   json: string;
+  testId?: string;
 }) {
   const t = useTranslations("Directory");
   const [open, setOpen] = useState(false);
@@ -41,7 +43,7 @@ export function DirectoryImportDialog({
           variant="outline"
           size="sm"
           aria-label={t("oneClickImport")}
-          data-testid={ids.import(site.slug)}
+          data-testid={testId ?? ids.import(site.slug)}
           onClick={() => void importSite()}
         >
           {t("exportToHub")}

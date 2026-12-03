@@ -8,5 +8,7 @@ export const routing = defineRouting({
   pathnames: {
     "/": "/",
     "/sites/[slug]": "/sites/[slug]",
+    "/models": "/models",
+    "/models/[modelKey]": "/models/[modelKey]",
   },
 });

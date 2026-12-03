@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DirectoryBrowser } from "~/components/directory/directory-browser";
 import { directoryTestIds as ids } from "~/components/directory/test-ids";
 import en from "~/messages/en.json";
+import zhCN from "~/messages/zh-cn.json";
 import type { AnchorHTMLAttributes } from "react";
 import { readDirectoryViewModel } from "./presentation";
 import { readSiteDetailViewModel } from "./presentation";
@@ -150,6 +151,117 @@ describe("public directory presentation", () => {
       sites: [{ slug: "groq", apiBaseUrl: "https://api.groq.com/openai/v1" }],
     });
     expect(await readSiteDetailViewModel("en", "unpublished-site")).toBeNull();
+  });
+
+  it("renders published model prices on the site detail page", async () => {
+    const model = await readSiteDetailViewModel("en", "openai");
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <SiteDetail
+          model={{
+            ...model!,
+            models: [
+              {
+                modelKey: "gpt-4-1-mini",
+                displayName: "GPT-4.1 mini",
+                family: "GPT-4.1",
+                routeModelId: "gpt-4.1-mini",
+                capabilities: ["text", "vision"],
+                price: {
+                  currency: "USD",
+                  billingUnit: "per_1m_tokens",
+                  inputPer1M: 0.4,
+                  outputPer1M: 1.6,
+                  isComparableTokenPrice: true,
+                  observedAt: "2026-12-01T00:00:00.000Z",
+                  evidenceLevel: "listed",
+                },
+              },
+            ],
+          }}
+          locale="en"
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByTestId(ids.models)).toBeVisible();
+    expect(screen.getByText("GPT-4.1 mini")).toBeVisible();
+    expect(screen.getByText(/\$0\.40/)).toBeVisible();
+    expect(screen.getByText(/\$1\.60/)).toBeVisible();
+    expect(screen.getAllByText("/ 1M tokens")).toHaveLength(2);
+    expect(within(screen.getByTestId(ids.models)).getByRole("time")).toHaveAttribute(
+      "datetime",
+      "2026-12-01T00:00:00.000Z",
+    );
+  });
+
+  it("localizes model capabilities and describes missing or incomparable prices", async () => {
+    const model = await readSiteDetailViewModel("en", "openai");
+    const baseModel = model!.models[0];
+    render(
+      <NextIntlClientProvider locale="zh-CN" messages={zhCN}>
+        <SiteDetail
+          model={{
+            ...model!,
+            models: [
+              {
+                ...baseModel,
+                capabilities: ["text", "vision", "future_capability"],
+                price: undefined,
+              },
+              {
+                ...baseModel,
+                modelKey: "request-priced",
+                displayName: "Request priced",
+                capabilities: [],
+                price: {
+                  currency: "USD",
+                  billingUnit: "per_request",
+                  requestFee: 0.02,
+                  isComparableTokenPrice: false,
+                  observedAt: "2026-12-01T00:00:00.000Z",
+                  evidenceLevel: "listed",
+                },
+              },
+              {
+                ...baseModel,
+                modelKey: "no-price-values",
+                displayName: "Model with empty price values",
+                capabilities: [],
+                price: {
+                  currency: "USD",
+                  billingUnit: "ratio_multiplier",
+                  isComparableTokenPrice: false,
+                  observedAt: "2026-12-01T00:00:00.000Z",
+                  evidenceLevel: "listed",
+                },
+              },
+            ],
+          }}
+          locale="zh-cn"
+        />
+      </NextIntlClientProvider>,
+    );
+
+    const models = screen.getByTestId(ids.models);
+    expect(models).toHaveTextContent("文本");
+    expect(models).toHaveTextContent("视觉");
+    expect(models).toHaveTextContent("future_capability");
+    expect(within(models).getAllByText(/^暂无公开价格/)).toHaveLength(2);
+    expect(models).toHaveTextContent("US$0.02 / 请求");
+    expect(models).toHaveTextContent("不同站点不可直接比价");
+    expect(within(models).getAllByRole("time")[0]).toHaveTextContent("2026年12月1日");
+    expect(models.querySelectorAll("dl")).toHaveLength(1);
+    expect(within(models).getByRole("heading", { name: "模型与价格" })).toBeVisible();
+  });
+
+  it("omits the models section when the site has no model data", async () => {
+    const model = await readSiteDetailViewModel("en", "openai");
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <SiteDetail model={{ ...model!, models: [] }} locale="en" />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByTestId(ids.models)).not.toBeInTheDocument();
   });
 
   it("shows protocol evidence separately from recorded All API Hub support", async () => {

@@ -48,6 +48,89 @@ describe("Postgres observation persistence", () => {
     });
   }, 30000);
 
+  it("publishes model and price-only batches to existing sites exactly once", async () => {
+    const client = new PGlite();
+    clients.push(client);
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: "drizzle" });
+    const store = createPostgresObservationStore(db);
+    const batch = structuredClone(developmentObservationBatch);
+    batch.batchId = "27777777-7777-4777-8777-777777777777";
+    batch.observations = batch.observations
+      .filter((entry) => ["model", "model_route", "price"].includes(entry.kind))
+      .map((entry) => {
+        if (entry.kind === "model")
+          return {
+            ...entry,
+            canonicalModelKey: "gpt-4-1-mini",
+            displayName: "GPT-4.1 mini",
+            family: "GPT-4.1",
+            creator: "OpenAI",
+            routeModelId: "gpt-4.1-mini",
+            aliases: ["gpt-4.1-mini"],
+            source: "official documentation",
+          };
+        if (entry.kind === "model_route")
+          return {
+            ...entry,
+            siteKey: "openai",
+            endpointKey: "openai-api",
+            canonicalModelKey: "gpt-4-1-mini",
+            routeModelId: "gpt-4.1-mini",
+            upstreamClaim: undefined,
+          };
+        return {
+          ...entry,
+          siteKey: "openai",
+          routeModelId: "gpt-4.1-mini",
+          source: "official pricing",
+        };
+      });
+    await store.appendBatch(batch);
+    const command = {
+      batchId: batch.batchId,
+      decision: "approve",
+      reason: "Verified model and price",
+      reviewer: "test-reviewer",
+      decidedAt: "2026-12-02T00:00:00.000Z",
+      publish: true,
+    } as const;
+    await store.decide(command);
+    await store.decide({ ...command, decidedAt: "2026-12-03T00:00:00.000Z" });
+    const openai = (await store.readPublishedDirectory()).find(
+      ({ site }) => site.slug === "openai",
+    );
+    expect(openai?.site.models).toHaveLength(1);
+    expect(openai?.site.models?.[0]).toMatchObject({
+      modelKey: "gpt-4-1-mini",
+      routeModelId: "gpt-4.1-mini",
+      price: { currency: "USD", isComparableTokenPrice: false },
+    });
+
+    const rejectedBatch = structuredClone(batch);
+    rejectedBatch.batchId = "28888888-8888-4888-8888-888888888888";
+    rejectedBatch.observations = rejectedBatch.observations.map((entry) =>
+      entry.kind === "price"
+        ? {
+            ...entry,
+            inputPer1M: 0.01,
+            observedAt: "2026-12-03T00:00:00.000Z",
+          }
+        : entry,
+    );
+    await store.appendBatch(rejectedBatch);
+    await store.decide({
+      ...command,
+      batchId: rejectedBatch.batchId,
+      decision: "reject",
+      publish: false,
+    });
+    const afterRejection = (await store.readPublishedDirectory()).find(
+      ({ site }) => site.slug === "openai",
+    );
+    expect(afterRejection?.site.models?.[0].price?.inputPer1M).toBe(0.15);
+  }, 30000);
+
   it("rolls the whole batch back when any candidate write fails", async () => {
     const client = new PGlite();
     clients.push(client);

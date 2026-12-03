@@ -1,0 +1,15 @@
+export const modelTestIds = {
+  search: "model-search",
+  family: "model-family-filter",
+  capability: "model-capability-filter",
+  comparableOnly: "model-comparable-filter",
+  catalogSort: "model-catalog-sort",
+  catalogGlobalEmpty: "model-catalog-global-empty",
+  catalogFilteredEmpty: "model-catalog-filtered-empty",
+  comparisonSort: "model-comparison-sort",
+  comparableSection: "model-comparable-section",
+  referenceSection: "model-reference-section",
+  currency: (currency: string) => `model-currency-${currency}`,
+  import: (slug: string, routeModelId: string) => `model-import-${slug}-${encodeURIComponent(routeModelId)}`,
+  routeCopy: (slug: string, routeModelId: string) => `model-route-copy-${slug}-${encodeURIComponent(routeModelId)}`,
+} as const;

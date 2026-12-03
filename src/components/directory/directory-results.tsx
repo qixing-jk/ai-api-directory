@@ -16,6 +16,7 @@ import {
 } from "~/components/ui/table";
 import type { LocaleCode } from "~/i18n/locales";
 import type { DirectorySiteViewModel } from "~/view-models/directory";
+import { getLocaleByCode } from "~/i18n/locales";
 import { BrandMark } from "./brand-mark";
 import { CopyControl } from "./copy-control";
 import { HubBadge, VerificationLabel } from "./site-badges";
@@ -98,6 +99,7 @@ function SiteImportLink({
 
 export function SiteCards({ sites, locale, importActions }: ResultsProps) {
   const t = useTranslations("Directory");
+  const formattingLocale = getLocaleByCode(locale)?.formattingLocale ?? locale;
   return (
     <ul
       data-testid={ids.results}
@@ -118,6 +120,7 @@ export function SiteCards({ sites, locale, importActions }: ResultsProps) {
               <p className="mb-auto line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">
                 {site.summary}
               </p>
+              {site.modelCount > 0 && <p className="text-xs tabular-nums text-muted-foreground">{site.lowestComparableInput ? t("cardModelsWithPrice", { count: site.modelCount, price: new Intl.NumberFormat(formattingLocale, { style: "currency", currency: site.lowestComparableInput.currency, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(site.lowestComparableInput.amount) }) : t("cardModelsOnly", { count: site.modelCount })}</p>}
               <Separator />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -178,6 +181,7 @@ export function SiteComparison({ sites, locale, importActions }: ResultsProps) {
                   />
                   <SiteName site={site} locale={locale} />
                 </div>
+                {site.modelCount > 0 && <p className="mt-1 pl-10 text-[10px] tabular-nums text-muted-foreground">{site.lowestComparableInput ? t("cardModelsWithPrice", { count: site.modelCount, price: new Intl.NumberFormat(getLocaleByCode(locale)?.formattingLocale ?? locale, { style: "currency", currency: site.lowestComparableInput.currency, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(site.lowestComparableInput.amount) }) : t("cardModelsOnly", { count: site.modelCount })}</p>}
               </TableCell>
               <TableCell className="px-3">
                 <CopyControl

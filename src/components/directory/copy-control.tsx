@@ -11,12 +11,16 @@ export function CopyControl({
   kind,
   testId,
   compact,
+  accessibleLabel,
+  accessibleCopiedLabel,
   children,
 }: {
   text: string;
   kind: "json" | "address";
   testId: string;
   compact?: boolean;
+  accessibleLabel?: string;
+  accessibleCopiedLabel?: string;
   children?: ReactNode;
 }) {
   const t = useTranslations("Directory");
@@ -59,7 +63,7 @@ export function CopyControl({
               : "directory-copy w-full data-[state=copied]:border-success/25 data-[state=copied]:bg-success/8 data-[state=copied]:text-success"
           }
           disabled={state === "copying"}
-          aria-label={t(copied ? `copied.${kind}` : `copy.${kind}`)}
+          aria-label={copied ? accessibleCopiedLabel ?? t(`copied.${kind}`) : accessibleLabel ?? t(`copy.${kind}`)}
           onClick={copy}
         >
           {copied ? (

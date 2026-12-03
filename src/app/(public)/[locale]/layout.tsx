@@ -13,7 +13,7 @@ import {
 } from "~/i18n/locales";
 import { loadMessages } from "~/i18n/messages";
 
-export const dynamicParams = false;
+export const dynamicParams = true;
 
 export function generateStaticParams() {
   return localeStaticParams();

@@ -12,6 +12,51 @@ import {
 
 const evidenceLevelValues = evidenceLevels as [EvidenceLevel, ...EvidenceLevel[]];
 
+const publicModelPriceDtoSchema = z
+  .strictObject({
+    currency: z.string().regex(/^[A-Z]{3}$/),
+    billingUnit: z.enum([
+      "per_1m_tokens",
+      "ratio_multiplier",
+      "per_request",
+      "minimum_recharge",
+      "unknown",
+    ]),
+    inputPer1M: z.number().nonnegative().optional(),
+    outputPer1M: z.number().nonnegative().optional(),
+    cacheReadPer1M: z.number().nonnegative().optional(),
+    cacheWritePer1M: z.number().nonnegative().optional(),
+    requestFee: z.number().nonnegative().optional(),
+    minimumRecharge: z.number().nonnegative().optional(),
+    isComparableTokenPrice: z.boolean(),
+    observedAt: isoDateTimeSchema,
+    evidenceLevel: z.enum(evidenceLevelValues),
+  });
+
+export const publicDirectoryModelDtoSchema = z.strictObject({
+  modelKey: slugSchema,
+  displayName: z.string().trim().min(1).max(200),
+  family: z.string().trim().min(1).max(100),
+  contextWindow: z.number().int().positive().optional(),
+  capabilities: z.array(z.string().trim().min(1).max(100)),
+  routeModelId: z.string().trim().min(1).max(200),
+  price: publicModelPriceDtoSchema.optional(),
+});
+
+const publicDirectoryModelsSchema = z
+  .array(publicDirectoryModelDtoSchema)
+  .optional()
+  .superRefine((models, context) => {
+    if (!models) return;
+    const keys = models.map(({ modelKey, routeModelId }) => `${modelKey}\0${routeModelId}`);
+    if (new Set(keys).size !== keys.length)
+      context.addIssue({ code: "custom", message: "Model routes must be unique" });
+  });
+
+export type PublicDirectoryModelDto = z.infer<
+  typeof publicDirectoryModelDtoSchema
+>;
+
 export const publicEvidenceSummaryDtoSchema = z
   .object({
     level: z.enum(evidenceLevelValues),
@@ -76,6 +121,7 @@ export const publicDirectorySiteDtoSchema = z
     ]),
     updatedAt: isoDateTimeSchema,
     allApiHub: allApiHubMetadataDtoSchema,
+    models: publicDirectoryModelsSchema,
   })
   .strict()
   .refine(

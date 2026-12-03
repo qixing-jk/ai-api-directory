@@ -1,0 +1,445 @@
+import { expect, test } from "@playwright/test";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { directoryTestIds as ids } from "../src/components/directory/test-ids";
+import { shellTestIds } from "../src/components/shell/test-ids";
+import { modelTestIds } from "../src/components/models/test-ids";
+
+test.use({ timezoneId: "America/Los_Angeles" });
+test.describe.configure({ mode: "serial" });
+
+const report = join(process.cwd(), "playwright-report", "phase3-models");
+const observationReport = join(process.cwd(), "playwright-report", "phase2-models");
+const reviewDirectory = join(observationReport, "observation-store", "reviews");
+const price = {
+  currency: "USD",
+  billingUnit: "per_1m_tokens",
+  inputPer1M: 0.4,
+  outputPer1M: 1.6,
+  isComparableTokenPrice: true,
+  observedAt: "2026-12-01T00:00:00.000Z",
+  evidenceLevel: "listed",
+};
+
+test.beforeAll(async () => {
+  await mkdir(reviewDirectory, { recursive: true });
+  const fixturePath = join(reviewDirectory, "1.json");
+  const temporaryFixturePath = join(reviewDirectory, `1.${process.pid}.tmp`);
+  await writeFile(
+    temporaryFixturePath,
+    JSON.stringify({
+      batchId: "27777777-7777-4777-8777-777777777777",
+      review: {
+        status: "approved",
+        reviewer: "e2e-fixture",
+        reviewedAt: "2026-12-02T00:00:00.000Z",
+        reason: "Reviewed public model pricing fixture",
+        publication: {
+          reviewer: "e2e-fixture",
+          publishedAt: "2026-12-02T00:00:00.000Z",
+        },
+      },
+      projection: {
+        version: 1,
+        records: [
+          {
+            site: {
+              slug: "openai",
+              name: "OpenAI",
+              summary: "OpenAI's developer API for its language and multimodal models.",
+              siteCategory: "model_provider",
+              homepageUrl: "https://openai.com",
+              consoleUrl: "https://platform.openai.com",
+              apiBaseUrl: "https://api.openai.com/v1",
+              verificationStatus: "official_docs",
+              updatedAt: "2026-12-02T00:00:00.000Z",
+              allApiHub: {
+                siteType: "unknown",
+                supportStatus: "bookmark_only",
+                defaultAuthType: "none",
+              },
+              models: [
+                {
+                  modelKey: "gpt-4-1-mini",
+                  displayName: "GPT-4.1 mini",
+                  family: "GPT-4.1",
+                  contextWindow: 1000000,
+                  capabilities: ["text", "vision"],
+                  routeModelId: "gpt-4.1-mini",
+                  price,
+                },
+                {
+                  modelKey: "gpt-4-1-mini",
+                  displayName: "GPT-4.1 mini",
+                  family: "GPT-4.1",
+                  contextWindow: 1000000,
+                  capabilities: ["text", "vision"],
+                  routeModelId: "gpt-4.1-mini-fast",
+                  price: { ...price, inputPer1M: 0.8, outputPer1M: 2.4, observedAt: "2026-12-02T00:00:00.000Z" },
+                },
+                {
+                  modelKey: "gpt-no-price",
+                  displayName: "Model without published price",
+                  family: "GPT-4.1",
+                  capabilities: ["text", "unknown_capability"],
+                  routeModelId: "gpt-without-price",
+                },
+                {
+                  modelKey: "request-priced",
+                  displayName: "Request-priced model",
+                  family: "GPT-4.1",
+                  capabilities: ["audio"],
+                  routeModelId: "gpt-request-priced",
+                  price: {
+                    currency: "USD",
+                    billingUnit: "per_request",
+                    requestFee: 0.02,
+                    isComparableTokenPrice: false,
+                    observedAt: "2026-12-01T00:00:00.000Z",
+                    evidenceLevel: "listed",
+                  },
+                },
+                {
+                  modelKey: "mixed-currency-model",
+                  displayName: "Mixed currency model",
+                  family: "GPT-4.1",
+                  capabilities: ["text"],
+                  routeModelId: "mixed-currency-usd",
+                  price: { ...price, outputPer1M: 1.4 },
+                },
+                {
+                  modelKey: "not-directly-comparable",
+                  displayName: "Non-comparable token price",
+                  family: "GPT-4.1",
+                  capabilities: ["text"],
+                  routeModelId: "gpt-4.1-custom-price",
+                  price: { ...price, inputPer1M: 0.25, isComparableTokenPrice: false },
+                },
+                {
+                  modelKey: "aging-observation",
+                  displayName: "Aging observation model",
+                  family: "GPT-4.1",
+                  contextWindow: 32768,
+                  capabilities: ["text"],
+                  routeModelId: "aging-model",
+                  price: { ...price, outputPer1M: 1.3, observedAt: "2026-10-15T00:00:00.000Z" },
+                },
+                {
+                  modelKey: "outdated-observation",
+                  displayName: "Outdated observation model",
+                  family: "GPT-4.1",
+                  capabilities: ["text"],
+                  routeModelId: "outdated-model",
+                  price: { ...price, observedAt: "2026-08-01T00:00:00.000Z" },
+                },
+                {
+                  modelKey: "empty-price-fields",
+                  displayName: "Empty public price fields",
+                  family: "GPT-4.1",
+                  capabilities: ["text"],
+                  routeModelId: "empty-price-fields",
+                  price: {
+                    currency: "USD",
+                    billingUnit: "per_1m_tokens",
+                    isComparableTokenPrice: true,
+                    observedAt: "2026-12-01T00:00:00.000Z",
+                    evidenceLevel: "listed",
+                  },
+                },
+              ],
+            },
+            sources: ["https://developers.openai.com/api/pricing/"],
+          },
+          {
+            site: {
+              slug: "siliconflow",
+              name: "SiliconFlow",
+              summary: "SiliconFlow model API.",
+              siteCategory: "inference_platform",
+              homepageUrl: "https://siliconflow.cn",
+              consoleUrl: "https://cloud.siliconflow.cn",
+              apiBaseUrl: "https://api.siliconflow.cn/v1",
+              verificationStatus: "official_docs",
+              updatedAt: "2026-12-02T00:00:00.000Z",
+              allApiHub: { siteType: "siliconflow", supportStatus: "bookmark_only", defaultAuthType: "access_token" },
+              models: [{
+                modelKey: "mixed-currency-model",
+                displayName: "Mixed currency model",
+                family: "GPT-4.1",
+                capabilities: ["text"],
+                routeModelId: "mixed-currency-cny",
+                price: { ...price, currency: "CNY", inputPer1M: 2.8, outputPer1M: 9.6 },
+              }],
+            },
+            sources: ["https://siliconflow.cn/pricing"],
+          },
+        ],
+      },
+    }),
+    "utf8",
+  );
+  await rename(temporaryFixturePath, fixturePath);
+});
+
+test("catalog sorts known context windows first from largest to smallest", async ({ page }) => {
+  await page.goto("/en/models");
+  const sort = page.getByTestId(modelTestIds.catalogSort);
+  await sort.selectOption("context_desc");
+  await page.locator("main form").getByRole("button").click();
+  await expect(page).toHaveURL(/[?&]sort=context_desc(?:&|$)/);
+  await expect(sort).toHaveValue("context_desc");
+  const rows = page.locator("main a[href*='/models/']");
+  await expect(rows.first()).toHaveAttribute("href", "/en/models/gpt-4-1-mini");
+  await expect(rows.nth(1)).toHaveAttribute("href", "/en/models/aging-observation");
+  await expect(rows.nth(2)).toHaveAttribute("href", "/en/models/empty-price-fields");
+});
+
+test("catalog sorts by each model's latest observation and places missing observations last", async ({ page }) => {
+  await page.goto("/en/models");
+  const sort = page.getByTestId(modelTestIds.catalogSort);
+  await sort.selectOption("observed_desc");
+  await page.locator("main form").getByRole("button").click();
+  await expect(page).toHaveURL(/[?&]sort=observed_desc(?:&|$)/);
+  await expect(sort).toHaveValue("observed_desc");
+  const rows = page.locator("main a[href*='/models/']");
+  await expect(rows.first()).toHaveAttribute("href", "/en/models/gpt-4-1-mini");
+  await expect(rows.nth(1)).toHaveAttribute("href", "/en/models/empty-price-fields");
+  await expect(rows.nth(-3)).toHaveAttribute("href", "/en/models/aging-observation");
+  await expect(rows.nth(-2)).toHaveAttribute("href", "/en/models/outdated-observation");
+  await expect(rows.last()).toHaveAttribute("href", "/en/models/gpt-no-price");
+});
+
+test("renders and exports an approved model price in localized, dark, and mobile views", async ({
+  page,
+  request,
+}) => {
+  const hydrationErrors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      hydrationErrors.push(message.text());
+    }
+  });
+  await mkdir(report, { recursive: true });
+  await page.goto("/en/sites/openai");
+  const models = page.getByTestId(ids.models);
+  await expect(models).toContainText("GPT-4.1 mini");
+  await expect(models).toContainText("$0.40");
+  await expect(models).toContainText("$1.60");
+  await expect(models).toContainText("Prices are not publicly available");
+  await expect(models).toContainText("$0.02 / request");
+  await expect(models).toContainText("Different sites cannot be directly compared");
+  await expect(models).toContainText("Text, Vision");
+  await expect(models.getByRole("time").first()).toContainText("Dec 1, 2026");
+  await expect(models.getByRole("time").first()).toHaveAttribute(
+    "datetime",
+    price.observedAt,
+  );
+  const exportResponse = await request.get("/api/directory?slug=openai");
+  expect((await exportResponse.json()).sites[0].models).toHaveLength(9);
+  await page.screenshot({
+    path: join(report, "en-model-pricing.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+
+  await page.goto("/zh-cn/sites/openai");
+  await expect(page.getByTestId(ids.models)).toContainText("模型与价格");
+  await expect(page.getByTestId(ids.models)).toContainText("GPT-4.1 mini");
+  await expect(page.getByTestId(ids.models)).toContainText("文本、视觉");
+  await expect(page.getByTestId(ids.models)).toContainText("暂无公开价格");
+  await expect(page.getByTestId(ids.models)).toContainText("不同站点不可直接比价");
+  await page.screenshot({
+    path: join(report, "zh-cn-model-pricing.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+
+  await page.locator("html").evaluate((element) => element.classList.add("dark"));
+  await page.screenshot({
+    path: join(report, "dark-model-pricing.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId(ids.models)).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+  ).toBe(true);
+  await page.screenshot({
+    path: join(report, "mobile-model-pricing.png"),
+    fullPage: true,
+    animations: "disabled",
+  });
+  expect(hydrationErrors).toEqual([]);
+});
+
+test("model catalog and comparison routes render published fixture observations", async ({ page }) => {
+  const consoleErrors: string[] = [];
+  page.on("console", (message) => {
+    const text = message.text();
+    const injectedCaretMismatch = text.includes("caret-color:\"transparent\"") && text.includes("hydrated");
+    if (message.type() === "error" && !injectedCaretMismatch) consoleErrors.push(text);
+  });
+  const phase3 = join(process.cwd(), "playwright-report", "phase3-models");
+  await mkdir(phase3, { recursive: true });
+  await page.goto("/en/models");
+  await expect(page.locator("form")).not.toHaveAttribute("action", "");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Compare model pricing");
+  await expect(page.getByText("GPT-4.1 mini")).toBeVisible();
+  const catalogRows = page.locator("main a[href*='/models/']");
+  await expect(catalogRows.first()).toContainText("Mixed currency model");
+  await expect(page.locator('main a[href="/en/models/gpt-4-1-mini"]')).toContainText("$0.40–$0.80 / 1M");
+  await expect(page.getByTestId(modelTestIds.catalogSort)).toHaveValue("sites_desc");
+  await expect(catalogRows.first()).toBeVisible();
+  await page.goto("/en/models?sort=input_asc");
+  await expect(page.getByTestId(modelTestIds.catalogSort)).toHaveValue("input_asc");
+  await expect(page.locator("main a[href*='/models/']").first()).toContainText("Aging observation model");
+  await expect(catalogRows.nth(1)).toHaveAttribute("href", "/en/models/mixed-currency-model");
+  await expect(catalogRows.nth(2)).toHaveAttribute("href", "/en/models/gpt-4-1-mini");
+  await page.goto("/en/models?sort=bogus");
+  await expect(page.getByTestId(modelTestIds.catalogSort)).toHaveValue("sites_desc");
+  await expect(page.locator("main a[href*='/models/']").first()).toContainText("Mixed currency model");
+  await page.goto("/en/models");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Compare model pricing");
+  await expect(page.locator("main a[href*='/models/']").first()).toBeVisible();
+  await page.screenshot({ path: join(phase3, "model-catalog.png"), fullPage: true, animations: "disabled" });
+  await page.goto("/en/models?q=no-such-published-model");
+  const filteredEmpty = page.getByTestId(modelTestIds.catalogFilteredEmpty);
+  await expect(filteredEmpty.getByRole("heading", { level: 2 })).toHaveText("No models match these filters");
+  await expect(page.getByTestId(modelTestIds.catalogGlobalEmpty)).toHaveCount(0);
+  await page.screenshot({ path: join(phase3, "model-catalog-empty-search.png"), fullPage: true, animations: "disabled" });
+
+  await page.goto("/en/models/gpt-4-1-mini");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("GPT-4.1 mini");
+  const comparableSection = page.getByTestId(modelTestIds.comparableSection);
+  const comparableHeading = comparableSection.getByRole("heading", { level: 2 });
+  await expect(comparableHeading).toBeVisible();
+  await expect(comparableHeading).toHaveText("Comparable token pricing (per 1M tokens)");
+  await expect(page.locator("article")).toHaveCount(2);
+  await expect(page.getByRole("heading", { level: 1 }).locator("..")).toContainText("1 site");
+  await expect(page.locator("article").first()).toContainText("gpt-4.1-mini");
+  await expect(page.locator("article").first().getByText("Lowest")).toHaveClass(/text-success/);
+  await expect(page.locator("article").nth(1)).toContainText("gpt-4.1-mini-fast");
+  await page.screenshot({ path: join(phase3, "model-comparison.png"), fullPage: true, animations: "disabled" });
+
+  await page.goto("/en/models/gpt-4-1-mini?sort=observed_desc");
+  const comparisonSort = page.getByTestId(modelTestIds.comparisonSort);
+  const routeIds = comparableSection.locator("article code");
+  await expect(comparisonSort).toHaveValue("observed_desc");
+  await expect(routeIds).toHaveText(["gpt-4.1-mini-fast", "gpt-4.1-mini"]);
+  await page.goto("/en/models/gpt-4-1-mini?sort=bogus");
+  await expect(comparisonSort).toHaveValue("input_asc");
+  await expect(routeIds).toHaveText(["gpt-4.1-mini", "gpt-4.1-mini-fast"]);
+
+  await page.goto("/en/models/request-priced");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Request-priced model");
+  const referenceSection = page.getByTestId(modelTestIds.referenceSection);
+  const referenceHeading = referenceSection.getByRole("heading", { level: 2 });
+  await expect(referenceHeading).toBeVisible();
+  await expect(referenceHeading).toHaveText("Other billing units and unpriced offers");
+  await referenceSection.getByTestId(modelTestIds.import("openai", "gpt-request-priced")).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.screenshot({ path: join(phase3, "model-import-dialog.png"), fullPage: true, animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: join(phase3, "model-comparison-reference-pricing.png"), fullPage: true, animations: "disabled" });
+
+  await page.goto("/en/models/gpt-no-price");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Model without published price");
+  await page.screenshot({ path: join(phase3, "model-comparison-unpriced.png"), fullPage: true, animations: "disabled" });
+  await page.goto("/en/models/empty-price-fields");
+  await expect(page.getByText("Prices are not publicly available.")).toBeVisible();
+  await page.screenshot({ path: join(phase3, "model-comparison-empty-price-fields.png"), fullPage: true, animations: "disabled" });
+  await page.goto("/en/models/not-directly-comparable");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Non-comparable token price");
+  await expect(page.getByText(/different billing units/i)).toBeVisible();
+  await page.screenshot({ path: join(phase3, "model-comparison-non-comparable.png"), fullPage: true, animations: "disabled" });
+  await page.goto("/en/models/aging-observation");
+  await expect(page.getByText(">30d")).toBeVisible();
+  await expect(page.getByText(">30d")).toHaveClass(/text-warning/);
+  await page.screenshot({ path: join(phase3, "model-comparison-aging.png"), fullPage: true, animations: "disabled" });
+  await page.goto("/en/models/outdated-observation");
+  await expect(page.getByText("Outdated (>90d)")).toBeVisible();
+  await expect(page.getByText(/All comparable observations are over 90 days old/)).toBeVisible();
+  await page.screenshot({ path: join(phase3, "model-comparison-outdated.png"), fullPage: true, animations: "disabled" });
+
+  await page.goto("/en/models/mixed-currency-model");
+  await expect(page.locator("article")).not.toContainText("Lowest");
+  await expect(page.getByTestId("model-currency-USD")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { level: 1 }).locator(".." )).not.toContainText("Infinity");
+  await expect(page.getByRole("link", { name: /USD/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /CNY/ })).toBeVisible();
+  await page.screenshot({ path: join(phase3, "model-comparison-mixed-currency.png"), fullPage: true, animations: "disabled" });
+  await page.getByTestId("model-currency-all").click();
+  await expect(page).toHaveURL(/currency=all/);
+  await expect(page.getByText("Other currencies: +1 in CNY")).toBeVisible();
+  await expect(page.locator("dd").first()).toContainText("$0.40");
+  await expect(page.locator("dd").nth(2)).toHaveText("1 / 2");
+  await page.getByRole("link", { name: /CNY/ }).click();
+  await expect(page).toHaveURL(/currency=CNY/);
+  await expect(page.locator("article")).toContainText("2.80");
+
+  await page.goto("/en?q=GPT-4.1&type=api_gateway");
+  await expect(page.getByTestId(ids.empty)).toContainText("No sites match these filters");
+  const modelSearch = page.getByTestId(ids.modelSearch);
+  await expect(modelSearch).toHaveAttribute("href", "/en/models?q=GPT-4.1");
+  await modelSearch.click();
+  await expect(page).toHaveURL(/\/en\/models\?q=GPT-4\.1$/);
+
+  await page.goto("/en/models/gpt-4-1-mini");
+  await page.locator("html").evaluate((element) => element.classList.add("dark"));
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(comparableHeading).toBeVisible();
+  await expect(comparableHeading).toHaveText("Comparable token pricing (per 1M tokens)");
+  await page.screenshot({ path: join(phase3, "model-comparison-dark.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: join(phase3, "model-comparison-mobile.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/en/models/request-priced");
+  await page.getByTestId(shellTestIds.localeMenuTrigger).click();
+  await page.getByTestId(shellTestIds.localeMenuOption("zh-cn")).click();
+  await expect(page).toHaveURL(/\/zh-cn\/models\/request-priced$/);
+  await expect(page.getByText("按请求计费")).toBeVisible();
+  await page.screenshot({ path: join(phase3, "model-comparison-zh-cn.png"), fullPage: true, animations: "disabled" });
+  await page.goto("/en/models/unknown-model");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Model not found");
+  await page.screenshot({ path: join(phase3, "model-comparison-not-found.png"), fullPage: true, animations: "disabled" });
+  await page.goto("/en");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.getByTestId(ids.row).first()).toBeVisible();
+  await expect(page.getByTestId(ids.results)).toContainText("Input from");
+  await page.screenshot({ path: join(phase3, "site-cards-with-pricing.png"), fullPage: true, animations: "disabled" });
+  expect(consoleErrors).toEqual([]);
+});
+
+test("captures the zero-published catalog state", async ({ page }) => {
+  const fixturePath = join(reviewDirectory, "1.json");
+  const fixtureContents = await readFile(fixturePath, "utf8");
+  const fixture = JSON.parse(fixtureContents) as {
+    projection: { records: Array<{ site: { models?: unknown[] } }> };
+  };
+  for (const record of fixture.projection.records) record.site.models = [];
+  const temporaryFixturePath = join(reviewDirectory, `1.${process.pid}.empty.tmp`);
+  await writeFile(temporaryFixturePath, JSON.stringify(fixture), "utf8");
+  await rename(temporaryFixturePath, fixturePath);
+  try {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/en/models");
+    const globalEmpty = page.getByTestId(modelTestIds.catalogGlobalEmpty);
+    const globalHeading = globalEmpty.getByRole("heading", { level: 2 });
+    await expect(globalHeading).toBeVisible();
+    await expect(globalHeading).toHaveText("No published model pricing yet");
+    await expect(page.getByTestId(modelTestIds.catalogFilteredEmpty)).toHaveCount(0);
+    await page.screenshot({
+      path: join(report, "model-catalog-zero-published.png"),
+      fullPage: true,
+      animations: "disabled",
+    });
+  } finally {
+    const restorePath = join(reviewDirectory, `1.${process.pid}.restore.tmp`);
+    await writeFile(restorePath, fixtureContents, "utf8");
+    await rename(restorePath, fixturePath);
+  }
+});

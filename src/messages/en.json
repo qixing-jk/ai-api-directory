@@ -13,7 +13,10 @@
     "guides": "Guides",
     "language": "Language",
     "theme": "Theme",
-    "registry": "Public registry"
+    "registry": "Public registry",
+    "sites": "Sites",
+    "models": "Models",
+    "primaryNavigation": "Primary navigation"
   },
   "PublicHome": {
     "eyebrow": "Public API registry · All API Hub export",
@@ -21,6 +24,10 @@
     "description": "Browse public endpoints, check what’s been verified, and export sites to All API Hub."
   },
   "Directory": {
+    "compareSites": "Compare {count} sites →",
+    "viewModelPage": "Model page →",
+    "cardModelsOnly": "{count, plural, one {# model} other {# models}}",
+    "cardModelsWithPrice": "{count, plural, one {# model} other {# models}} · Input from {price}/1M",
     "errorTitle": "The directory is temporarily unavailable",
     "errorDescription": "Public directory data could not be loaded. Please try again shortly.",
     "tryAgain": "Retry loading",
@@ -65,7 +72,7 @@
     },
     "endpointNote": "Keep the full API path when configuring a client. API protocol compatibility does not imply account management support in All API Hub.",
     "evidenceTitle": "Verification ledger",
-    "ledgerNote": "The directory records public evidence and curation dates. Inclusion does not imply endorsement. Models and pricing have not been collected for this site.",
+    "ledgerNote": "The directory records public evidence and curation dates. Inclusion does not imply endorsement. Reviewed model observations and prices appear in their own section when available.",
     "verificationNotes": {
       "official_docs": "These endpoints were reviewed against official public documentation. Authenticated API calls, account operations, billing, and service availability have not been tested.",
       "connectivity_tested": "Connectivity has been tested. This does not guarantee future availability or account management compatibility.",
@@ -73,8 +80,47 @@
     },
     "evidenceDate": "Directory review updated on {date}. This is a curation date, not a live service check.",
     "modelsTitle": "Models and pricing",
-    "modelsUnavailable": "Public model routes and capabilities have not been collected for this directory entry. Check the service documentation or console.",
-    "pricesUnavailable": "No prices are recorded here. Confirm current pricing with the service.",
+    "modelsListLabel": "Published models",
+    "pricesUnavailable": "Prices are not publicly available.",
+    "modelPriceNotComparable": "Different sites cannot be directly compared",
+    "modelPriceNotComparableBadge": "Not directly comparable",
+    "modelContextWindow": "{count} context tokens",
+    "modelObservedAt": "Observed {date}",
+    "modelCapabilities": {
+      "audio": "Audio",
+      "chat": "Chat",
+      "functionCalling": "Function calling",
+      "imageGeneration": "Image generation",
+      "reasoning": "Reasoning",
+      "structuredOutput": "Structured output",
+      "text": "Text",
+      "tools": "Tool use",
+      "vision": "Vision"
+    },
+    "modelBilling": {
+      "perMillionTokens": "/ 1M tokens",
+      "ratioMultiplier": "Ratio multiplier",
+      "perRequest": "Per request",
+      "perRequestUnit": "/ request",
+      "minimumRecharge": "Minimum recharge",
+      "unknown": "Billing unit unknown"
+    },
+    "modelPrice": {
+      "input": "Input",
+      "output": "Output",
+      "cacheRead": "Cache read",
+      "cacheWrite": "Cache write",
+      "requestFee": "Request fee",
+      "minimumRecharge": "Minimum recharge"
+    },
+    "modelEvidence": {
+      "unknown": "Evidence unknown",
+      "claimed": "Claimed",
+      "listed": "Listed",
+      "observed": "Observed",
+      "tested": "Tested",
+      "manuallyConfirmed": "Manually confirmed"
+    },
     "importTitle": "Import into All API Hub",
     "matrix": {
       "title": "All API Hub compatibility",
@@ -119,6 +165,7 @@
     "removeFilter": "Remove filter: {value}",
     "emptyTitle": "No sites match these filters",
     "emptyDescription": "Try another keyword or remove filters to browse the published directory.",
+    "searchModels": "Search “{query}” in Models",
     "initializingTitle": "The directory is being initialized",
     "initializingDescription": "There are no reviewed, published sites yet.",
     "clear": "Clear all filters",
@@ -172,6 +219,26 @@
     "errorDescription": "The admin shell could not display this page.",
     "notFoundTitle": "Admin page not found",
     "notFoundDescription": "The requested admin page does not exist."
+  },
+  "Models": {
+    "title": "Compare model pricing",
+    "subtitle": "Compare reviewed public model prices, billing units, and observation dates across sites.",
+    "count": "{count, plural, one {# published model} other {# published models}}",
+    "sitesCount": "{count, plural, one {# site} other {# sites}}",
+    "searchPlaceholder": "Search models, keys, families, or route IDs",
+    "allFamilies": "All families",
+    "allCapabilities": "All capabilities",
+    "comparableOnly": "Comparable only",
+    "apply": "Apply",
+    "copyRouteId": "Copy route ID",
+    "copiedRouteId": "Route ID copied",
+    "notComparable": "Not directly comparable",
+    "sort": { "label": "Sort by", "sites": "Most sites", "input": "Lowest input price", "context": "Largest context", "observed": "Recently observed" },
+    "columns": { "model": "Model", "sites": "Sites", "input": "Input price / 1M", "output": "Output price / 1M", "outputContext": "Output / context" },
+    "comparableOfferCount": "{count, plural, one {# comparable offer} other {# comparable offers}}",
+    "directory": "Directory",
+    "compare": {"comparableSection": "Comparable token pricing (per 1M tokens)", "unitLabel": "per 1M tokens", "referenceSection": "Other billing units and unpriced offers", "currencyAll": "All currencies", "lowestInput": "Lowest input", "lowestOutput": "Lowest output", "comparableSites": "Comparable sites", "additionalCurrencies": "Other currencies: {currencies}", "siteColumn": "Site", "billingColumn": "Billing and evidence", "actionColumn": "Actions", "notComparable": "Not directly comparable", "lowest": "Lowest", "lowestStale": "Lowest · older", "lowestRecent": "Lowest recent", "allOutdatedNotice": "All comparable observations are over 90 days old. Confirm current rates in each site's console before use.", "sort": {"label": "Sort by", "input": "Input price", "output": "Output price", "blended": "Blended estimate", "observed": "Latest observation"}, "latestObservation": "Latest observation", "singleSiteNotice": "Only one published site currently lists this model.", "allNonComparableNotice": "Published offers use different billing units or have no public token prices, so they cannot be ranked directly.", "staleAging": ">30d", "staleOutdated": "Outdated (>90d)", "details": "Details", "exportToHub": "Export to Hub"},
+    "empty": {"globalTitle": "No published model pricing yet", "globalDesc": "Public sites are live. Model comparison will appear here once reviewed model and pricing observations are published.", "browseSites": "Browse published sites", "filteredTitle": "No models match these filters", "clear": "Clear filters", "searchInSites": "Search “{query}” in the site directory", "notFoundTitle": "Model not found", "notFoundDesc": "This model key does not exist or has no reviewed, published site observations yet.", "allModels": "View all models"}
   },
   "Metadata": {
     "siteName": "AI API Directory",

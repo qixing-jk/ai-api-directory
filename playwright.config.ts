@@ -28,7 +28,7 @@ export default defineConfig({
   webServer: externalBaseURL
     ? undefined
     : {
-        command: `pnpm exec next dev --port ${port}`,
+        command: `cross-env OBSERVATION_LOCAL_DIR=playwright-report/phase2-models/observation-store pnpm exec next dev --port ${port}`,
         url: baseURL,
         reuseExistingServer: false,
         timeout: 120_000,

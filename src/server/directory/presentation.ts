@@ -6,6 +6,7 @@ import type {
   SiteDetailViewModel,
 } from "~/view-models/directory";
 import { loadPublicDirectory } from "./published-source";
+import { isDirectlyComparableOffer, selectPrimaryCurrency } from "~/domain/directory/model-pricing";
 
 // Protocol labels describe the listed endpoints and come from their reviewed public docs.
 const endpointProtocols: Partial<
@@ -48,6 +49,10 @@ export async function readSiteDetailViewModel(
   ]);
   const site = directory.sites.find((entry) => entry.slug === slug);
   if (!site) return null;
+  const modelSiteCounts = new Map<string, number>();
+  for (const entry of directory.sites) {
+    for (const modelKey of new Set((entry.models ?? []).map((item) => item.modelKey))) modelSiteCounts.set(modelKey, (modelSiteCounts.get(modelKey) ?? 0) + 1);
+  }
   return {
     ...buildSiteViewModel(site, messages),
     protocol:
@@ -63,6 +68,7 @@ export async function readSiteDetailViewModel(
     sources: sources.get(slug) ?? [],
     importJson: JSON.stringify({ ...directory, sites: [site] }, null, 2),
     importSite: site,
+    models: (site.models ?? []).map((item) => ({ ...item, siteCount: modelSiteCounts.get(item.modelKey) ?? 1 })),
   };
 }
 
@@ -78,11 +84,18 @@ function buildSiteViewModel(
     hostname: new URL(site.homepageUrl).hostname,
     apiBaseUrl: site.apiBaseUrl,
     searchText:
-      `${site.name} ${site.slug} ${site.homepageUrl} ${site.apiBaseUrl} ${site.consoleUrl}`.toLowerCase(),
+      `${site.name} ${site.slug} ${site.homepageUrl} ${site.apiBaseUrl} ${site.consoleUrl} ${(site.models ?? []).map((model) => `${model.modelKey} ${model.displayName} ${model.family} ${model.routeModelId}`).join(" ")}`.toLowerCase(),
     category: site.siteCategory,
     hubSupport: site.allApiHub.supportStatus,
     verification: site.verificationStatus,
     updatedAt: site.updatedAt,
     updatedDate: site.updatedAt.slice(0, 10),
+    modelCount: new Set((site.models ?? []).map((model) => model.modelKey)).size,
+    lowestComparableInput: (() => {
+      const prices = (site.models ?? []).flatMap((model) => isDirectlyComparableOffer(model.price) && model.price?.inputPer1M !== undefined ? [{ amount: model.price.inputPer1M, currency: model.price.currency }] : []);
+      const currency = selectPrimaryCurrency(prices.map((price) => price.currency));
+      const sameCurrency = prices.filter((price) => price.currency === currency);
+      return sameCurrency.length ? { amount: Math.min(...sameCurrency.map((price) => price.amount)), currency: currency! } : undefined;
+    })(),
   };
 }

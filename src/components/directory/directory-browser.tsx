@@ -25,6 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import type { LocaleCode } from "~/i18n/locales";
 import type { DirectoryViewModel } from "~/view-models/directory";
 import { DirectorySearch } from "./directory-search";
+import { AppLink } from "~/components/navigation/app-link";
 import { SiteCards, SiteComparison } from "./directory-results";
 import { categoryOptions, hubOptions } from "./filter-options";
 import { JsonDownload } from "./json-download";
@@ -112,6 +113,7 @@ export function DirectoryBrowser({
       (!category || site.category === category) &&
       (!hub || site.hubSupport === hub),
   );
+  const modelSearchHit = Boolean(keyword) && model.sites.some((site) => site.searchText.includes(keyword) && site.modelCount > 0);
 
   function navigate(
     updates: Partial<Record<(typeof filterKeys)[number] | "view", string>>,
@@ -144,8 +146,8 @@ export function DirectoryBrowser({
       <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
         {t(model.sites.length ? "emptyDescription" : "initializingDescription")}
       </p>
+      <div className="mt-4 flex flex-wrap justify-center gap-3">
       <Button
-        className="mt-4"
         variant="outline"
         data-testid={model.sites.length ? ids.clear : ids.retry}
         onClick={() =>
@@ -156,6 +158,17 @@ export function DirectoryBrowser({
       >
         {t(model.sites.length ? "clear" : "refresh")}
       </Button>
+      {modelSearchHit && (
+        <AppLink
+          href={{ pathname: "/models", query: { q: query.trim() } }}
+          locale={locale}
+          data-testid={ids.modelSearch}
+          className="inline-flex text-sm font-medium text-brand hover:underline"
+        >
+          {t("searchModels", { query: query.trim() })} →
+        </AppLink>
+      )}
+      </div>
     </div>
   );
 

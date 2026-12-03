@@ -12,6 +12,8 @@ export type DirectorySiteViewModel = {
   verification: PublicDirectorySiteDto["verificationStatus"];
   updatedAt: string;
   updatedDate: string;
+  modelCount: number;
+  lowestComparableInput?: { amount: number; currency: string };
 };
 
 export type DirectoryViewModel = {
@@ -27,4 +29,5 @@ export type SiteDetailViewModel = DirectorySiteViewModel & {
   sources: string[];
   importJson: string;
   importSite: PublicDirectorySiteDto;
+  models: (NonNullable<PublicDirectorySiteDto["models"]>[number] & { siteCount?: number })[];
 };

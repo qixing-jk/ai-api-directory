@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChevronRight,
   CircleHelp,
+  Cpu,
   History,
   Plug2,
   SquareTerminal,
@@ -19,7 +20,7 @@ import {
   CardDescription,
   CardHeader,
 } from "~/components/ui/card";
-import type { LocaleCode } from "~/i18n/locales";
+import { getLocaleByCode, type LocaleCode } from "~/i18n/locales";
 import type { SiteDetailViewModel } from "~/view-models/directory";
 import { BrandMark } from "./brand-mark";
 import { CopyControl } from "./copy-control";
@@ -99,6 +100,161 @@ function Endpoints({ model }: { model: SiteDetailViewModel }) {
       <p className="mt-2.5 text-xs leading-5 text-muted-foreground">
         {t("endpointNote")}
       </p>
+    </section>
+  );
+}
+
+function Models({ model, locale }: { model: SiteDetailViewModel; locale: LocaleCode }) {
+  const t = useTranslations("Directory");
+  if (model.models.length === 0) return null;
+  const formattingLocale = getLocaleByCode(locale)?.formattingLocale ?? locale;
+  const capabilityLabels: Record<string, string> = {
+    audio: t("modelCapabilities.audio"),
+    chat: t("modelCapabilities.chat"),
+    function_calling: t("modelCapabilities.functionCalling"),
+    image_generation: t("modelCapabilities.imageGeneration"),
+    reasoning: t("modelCapabilities.reasoning"),
+    structured_output: t("modelCapabilities.structuredOutput"),
+    structured_outputs: t("modelCapabilities.structuredOutput"),
+    text: t("modelCapabilities.text"),
+    text_generation: t("modelCapabilities.text"),
+    tools: t("modelCapabilities.tools"),
+    vision: t("modelCapabilities.vision"),
+  };
+  const evidenceLabels: Record<string, string> = {
+    claimed: t("modelEvidence.claimed"),
+    listed: t("modelEvidence.listed"),
+    observed: t("modelEvidence.observed"),
+    tested: t("modelEvidence.tested"),
+    manually_confirmed: t("modelEvidence.manuallyConfirmed"),
+  };
+  const billingLabels: Record<string, string> = {
+    per_1m_tokens: t("modelBilling.perMillionTokens"),
+    ratio_multiplier: t("modelBilling.ratioMultiplier"),
+    per_request: t("modelBilling.perRequest"),
+    minimum_recharge: t("modelBilling.minimumRecharge"),
+    unknown: t("modelBilling.unknown"),
+  };
+  const formatPrice = (currency: string, value: number) =>
+    new Intl.NumberFormat(formattingLocale, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    }).format(value);
+  return (
+    <section aria-labelledby="models-heading" data-testid={ids.models}>
+      <h2
+        id="models-heading"
+        className="mb-3 flex items-center gap-2 text-base font-semibold tracking-tight"
+      >
+        <Cpu className="size-4 text-muted-foreground" aria-hidden="true" />
+        {t("modelsTitle")}
+      </h2>
+      <ul className="divide-y border-y" aria-label={t("modelsListLabel")}>
+        {model.models.map((item) => {
+          const price = item.price;
+          const priceEntries = price
+            ? ([
+                ["inputPer1M", "modelPrice.input"],
+                ["outputPer1M", "modelPrice.output"],
+                ["cacheReadPer1M", "modelPrice.cacheRead"],
+                ["cacheWritePer1M", "modelPrice.cacheWrite"],
+                ["requestFee", "modelPrice.requestFee"],
+                ["minimumRecharge", "modelPrice.minimumRecharge"],
+              ] as const).flatMap(([field, label]) => {
+                const amount = price[field];
+                return amount === undefined ? [] : [{ field, label, amount }];
+              })
+            : [];
+          return (
+          <li key={`${item.modelKey}:${item.routeModelId}`} className="py-4">
+            <div className="grid min-w-0 gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline">
+              <h3 className="min-w-0 wrap-anywhere text-sm font-medium"><AppLink href={{ pathname: "/models/[modelKey]", params: { modelKey: item.modelKey } }} className="hover:text-brand">{item.displayName}</AppLink></h3>
+              <AppLink href={{ pathname: "/models/[modelKey]", params: { modelKey: item.modelKey } }} className="text-xs text-muted-foreground hover:text-brand sm:row-span-2 sm:col-start-2">{(item.siteCount ?? 1) > 1 ? t("compareSites", { count: item.siteCount ?? 1 }) : t("viewModelPage")}</AppLink>
+              <code className="min-w-0 max-w-full wrap-anywhere font-mono text-xs text-muted-foreground">{item.routeModelId}</code>
+            </div>
+            <p className="mt-1 min-w-0 wrap-anywhere text-xs text-muted-foreground">
+              {item.family}
+              {item.contextWindow !== undefined && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  {t("modelContextWindow", { count: item.contextWindow.toLocaleString(formattingLocale) })}
+                </>
+              )}
+              {item.capabilities.length > 0 && (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  {item.capabilities
+                    .map((capability) => capabilityLabels[capability] ?? capability)
+                    .join(formattingLocale === "zh-CN" ? "、" : ", ")}
+                </>
+              )}
+            </p>
+            {!item.price && (
+              <p className="mt-3 text-xs text-muted-foreground">{t("pricesUnavailable")}</p>
+            )}
+            {price && (
+              <>
+                {priceEntries.length > 0 ? (
+                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
+                    {priceEntries.map(({ field, label, amount }) => (
+                      <div key={field} className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">{t(label)}</dt>
+                        <dd className="mt-0.5 flex flex-wrap items-baseline gap-x-1 tabular-nums">
+                          <span className="font-medium">{formatPrice(price.currency, amount)}</span>
+                          {field.endsWith("Per1M") && (
+                            <span className="text-xs text-muted-foreground">{t("modelBilling.perMillionTokens")}</span>
+                          )}
+                          {field === "requestFee" && price.billingUnit === "per_request" && (
+                            <span className="text-xs text-muted-foreground">
+                              {" "}{t("modelBilling.perRequestUnit")}
+                            </span>
+                          )}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="mt-3 text-xs text-muted-foreground">{t("pricesUnavailable")}</p>
+                )}
+                <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  {price.billingUnit !== "per_1m_tokens" && (
+                    <>
+                      <span>{billingLabels[price.billingUnit]}</span>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  )}
+                  <span>{evidenceLabels[price.evidenceLevel]}</span>
+                  <span aria-hidden="true">·</span>
+                  <time
+                    dateTime={price.observedAt}
+                    title={new Intl.DateTimeFormat(formattingLocale, {
+                      dateStyle: "full",
+                      timeStyle: "long",
+                      timeZone: "UTC",
+                    }).format(new Date(price.observedAt))}
+                  >
+                    {t("modelObservedAt", {
+                      date: new Intl.DateTimeFormat(formattingLocale, {
+                        dateStyle: "medium",
+                        timeZone: "UTC",
+                      }).format(new Date(price.observedAt)),
+                    })}
+                  </time>
+                  {!price.isComparableTokenPrice && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>{t("modelPriceNotComparable")}</span>
+                    </>
+                  )}
+                </p>
+              </>
+            )}
+          </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -303,6 +459,7 @@ export function SiteDetail({
         </aside>
         <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1 lg:space-y-7">
           <Endpoints model={model} />
+          <Models model={model} locale={locale} />
           <IntegrationMatrix allApiHub={model.allApiHub} />
           <VerificationLedger model={model} />
         </div>

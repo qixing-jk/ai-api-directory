@@ -4,7 +4,10 @@ import { publicDirectoryUrlSchema } from "~/contracts/shared/public-url";
 import { isSyntheticDirectorySite } from "~/domain/directory/site-policy";
 import type {
   EndpointCandidateWriteInput,
+  ModelCandidateWriteInput,
+  ModelRouteCandidateWriteInput,
   ObservationCandidateEntry,
+  PriceCandidateWriteInput,
   SiteCandidateWriteInput,
 } from "~/domain/observation/candidates";
 import { findSensitiveObservationField } from "~/domain/observation/policy";
@@ -86,6 +89,40 @@ function primaryEndpoint(
     });
   if (new Set(urls).size !== 1) throw new ObservationPublicationError();
   return urls[0];
+}
+
+function latestPrice(
+  candidates: readonly PriceCandidateWriteInput[],
+): PriceCandidateWriteInput | undefined {
+  if (candidates.length === 0) return undefined;
+  const newestAt = Math.max(...candidates.map(({ observedAt }) => Date.parse(observedAt)));
+  const newest = candidates.filter(({ observedAt }) => Date.parse(observedAt) === newestAt);
+  if (new Set(newest.map((candidate) => JSON.stringify(candidate))).size > 1)
+    throw new ObservationPublicationError();
+  const [candidate] = newest;
+  if (findSensitiveObservationField(candidate)) throw new ObservationPublicationError();
+  return candidate;
+}
+
+function publicPrice(candidate: PriceCandidateWriteInput) {
+  return {
+    currency: candidate.currency,
+    billingUnit: candidate.billingUnit as
+      | "per_1m_tokens"
+      | "ratio_multiplier"
+      | "per_request"
+      | "minimum_recharge"
+      | "unknown",
+    ...(candidate.inputPer1M !== undefined && { inputPer1M: candidate.inputPer1M }),
+    ...(candidate.outputPer1M !== undefined && { outputPer1M: candidate.outputPer1M }),
+    ...(candidate.cacheReadPer1M !== undefined && { cacheReadPer1M: candidate.cacheReadPer1M }),
+    ...(candidate.cacheWritePer1M !== undefined && { cacheWritePer1M: candidate.cacheWritePer1M }),
+    ...(candidate.requestFee !== undefined && { requestFee: candidate.requestFee }),
+    ...(candidate.minimumRecharge !== undefined && { minimumRecharge: candidate.minimumRecharge }),
+    isComparableTokenPrice: candidate.isComparableTokenPrice,
+    observedAt: candidate.observedAt,
+    evidenceLevel: candidate.evidenceLevel,
+  };
 }
 
 function projectSite(
@@ -190,6 +227,7 @@ function projectSite(
           supportStatus: "bookmark_only",
           defaultAuthType: "none",
         },
+      ...(previous?.models && { models: previous.models }),
     },
     sources: [...sources],
   });
@@ -215,6 +253,9 @@ export function rebuildDirectoryProjection(
 
   const sites = new Map<string, SiteCandidateWriteInput>();
   const endpoints = new Map<string, EndpointCandidateWriteInput[]>();
+  const models = new Map<string, ModelCandidateWriteInput>();
+  const routes = new Map<string, ModelRouteCandidateWriteInput[]>();
+  const prices = new Map<string, PriceCandidateWriteInput[]>();
   for (const entry of entries) {
     if (entry.kind === "site") {
       if (sites.has(entry.payload.siteKey))
@@ -229,8 +270,34 @@ export function rebuildDirectoryProjection(
       group.push(entry.payload);
       endpoints.set(entry.payload.siteKey, group);
     }
+    if (entry.kind === "model") {
+      const previous = models.get(entry.payload.canonicalModelKey);
+      if (
+        previous &&
+        Date.parse(previous.observedAt) === Date.parse(entry.payload.observedAt) &&
+        JSON.stringify(previous) !== JSON.stringify(entry.payload)
+      )
+        throw new ObservationPublicationError();
+      if (!previous || Date.parse(entry.payload.observedAt) >= Date.parse(previous.observedAt))
+        models.set(entry.payload.canonicalModelKey, entry.payload);
+    }
+    if (entry.kind === "model_route") {
+      const group = routes.get(entry.payload.siteKey) ?? [];
+      group.push(entry.payload);
+      routes.set(entry.payload.siteKey, group);
+    }
+    if (entry.kind === "price") {
+      const group = prices.get(entry.payload.siteKey) ?? [];
+      group.push(entry.payload);
+      prices.set(entry.payload.siteKey, group);
+    }
   }
-  const siteKeys = new Set([...sites.keys(), ...endpoints.keys()]);
+  const siteKeys = new Set([
+    ...sites.keys(),
+    ...endpoints.keys(),
+    ...routes.keys(),
+    ...prices.keys(),
+  ]);
   if (siteKeys.size === 0) throw new ObservationPublicationError();
   const updated = new Set<string>();
   for (const siteKey of siteKeys) {
@@ -242,6 +309,70 @@ export function rebuildDirectoryProjection(
       catalogue,
       publishedAt,
     );
+    const siteRoutes = routes.get(siteKey) ?? [];
+    const sitePrices = prices.get(siteKey) ?? [];
+    if (siteRoutes.length > 0 || sitePrices.length > 0) {
+      const projectedModels = [...(record.site.models ?? [])];
+      for (const route of siteRoutes) {
+        const existingModel = projectedModels.find(
+          ({ modelKey, routeModelId }) =>
+            modelKey === route.canonicalModelKey &&
+            routeModelId === route.routeModelId,
+        );
+        const candidate = models.get(route.canonicalModelKey);
+        if (!candidate && !existingModel) throw new ObservationPublicationError();
+        const priceCandidates = sitePrices.filter(
+          ({ routeModelId }) => routeModelId === route.routeModelId,
+        );
+        const newestPrice = latestPrice(priceCandidates);
+        const model = {
+          modelKey: route.canonicalModelKey,
+          displayName: candidate?.displayName ?? existingModel!.displayName,
+          family: candidate?.family ?? existingModel!.family,
+          ...(candidate?.contextWindow ?? existingModel?.contextWindow
+            ? { contextWindow: candidate?.contextWindow ?? existingModel?.contextWindow }
+            : {}),
+          capabilities: [...(candidate?.capabilities ?? existingModel!.capabilities)],
+          routeModelId: route.routeModelId,
+          ...(newestPrice
+            ? { price: publicPrice(newestPrice) }
+            : existingModel?.price && !priceCandidates.length
+              ? { price: existingModel.price }
+              : {}),
+        };
+        if (findSensitiveObservationField(model)) throw new ObservationPublicationError();
+        const index = projectedModels.findIndex(
+          ({ modelKey, routeModelId }) =>
+            modelKey === route.canonicalModelKey &&
+            routeModelId === route.routeModelId,
+        );
+        if (index === -1) projectedModels.push(model);
+        else projectedModels[index] = model;
+      }
+      for (const price of sitePrices) {
+        const index = projectedModels.findIndex(
+          ({ routeModelId }) => routeModelId === price.routeModelId,
+        );
+        if (index === -1)
+          throw new ObservationPublicationError();
+        const newestPrice = latestPrice(
+          sitePrices.filter(({ routeModelId }) => routeModelId === price.routeModelId),
+        );
+        if (newestPrice)
+          projectedModels[index] = {
+            ...projectedModels[index],
+            price: publicPrice(newestPrice),
+          };
+      }
+      const parsed = directoryProjectionRecordSchema.safeParse({
+        ...record,
+        site: { ...record.site, models: projectedModels, updatedAt: publishedAt },
+      });
+      if (!parsed.success) throw new ObservationPublicationError();
+      projected.set(parsed.data.site.slug, parsed.data);
+      catalogue.set(parsed.data.site.slug, parsed.data);
+      continue;
+    }
     if (updated.has(record.site.slug)) throw new ObservationPublicationError();
     updated.add(record.site.slug);
     projected.set(record.site.slug, record);

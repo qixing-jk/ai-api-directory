@@ -15,16 +15,16 @@ vi.mock("~/components/navigation/app-link", () => ({
     href,
     locale,
     ...props
-  }: AnchorHTMLAttributes<HTMLAnchorElement> & {
-    href: string;
+  }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
+    href: string | { pathname: string; query?: Record<string, string> };
     locale: string;
-  }) => <a href={`/${locale}${href}`} {...props} />,
+  }) => <a href={`/${locale}${typeof href === "string" ? href : `${href.pathname}?${new URLSearchParams(href.query).toString()}`}`} {...props} />,
 }));
 
 vi.mock("~/i18n/navigation", () => ({
-  usePathname: () => "/",
+  usePathname: () => "/models",
 }));
-vi.mock("next/navigation", () => ({ useParams: () => ({}) }));
+vi.mock("next/navigation", () => ({ useParams: () => ({}), useSearchParams: () => new URLSearchParams("q=GPT-4.1") }));
 
 describe("LocaleSwitcher", () => {
   it("exposes stable selectors for the trigger and locale options", async () => {
@@ -49,6 +49,6 @@ describe("LocaleSwitcher", () => {
       screen
         .getByTestId(shellTestIds.localeMenuOption("en"))
         .getAttribute("href"),
-    ).toBe("/en/");
+    ).toBe("/en/models?q=GPT-4.1");
   });
 });
