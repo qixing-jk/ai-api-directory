@@ -40,6 +40,7 @@ vi.mock("~/i18n/navigation", () => ({
 describe("public directory presentation", () => {
   beforeEach(() => {
     navigation.query = "";
+    window.history.replaceState(null, "", "/en");
   });
   it("renders the eight published services with honest verification and compatibility", async () => {
     const model = await readDirectoryViewModel("en");
@@ -130,6 +131,49 @@ describe("public directory presentation", () => {
     );
     expect(screen.getAllByTestId(ids.row)).toHaveLength(1);
     expect(screen.getByTestId(ids.detail("openai"))).toBeVisible();
+  });
+
+  it("applies and removes mobile filters while keeping the URL query canonical", async () => {
+    const user = userEvent.setup();
+    const source = await readDirectoryViewModel("en");
+    const model = { ...source, sites: source.sites.map((site, index) => index ? site : { ...site, capabilities: ["text"] }) };
+    const capability = "text";
+    const { rerender } = render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DirectoryBrowser model={model} locale="en" />
+      </NextIntlClientProvider>,
+    );
+    await user.click(screen.getByTestId(ids.drawerTrigger));
+    expect(screen.getByRole("dialog")).toBeVisible();
+    await user.click(screen.getAllByTestId(ids.filterOptionFor("type", "inference_platform")).at(-1)!);
+    await user.click(screen.getAllByTestId(ids.filterOptionFor("cap", capability)).at(-1)!);
+    await user.click(screen.getByTestId(ids.filterApply));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    navigation.query = `type=inference_platform&cap=${capability}`;
+    rerender(<NextIntlClientProvider locale="en" messages={en}><DirectoryBrowser model={model} locale="en" /></NextIntlClientProvider>);
+    expect(screen.getByTestId(ids.removeFilter("type"))).toBeVisible();
+    await user.click(screen.getByTestId(ids.removeFilter("type")));
+    expect(new URLSearchParams(window.location.search).has("type")).toBe(false);
+  });
+
+  it("resets draft filters without changing the committed query until apply", async () => {
+    navigation.query = "type=inference_platform&cap=text";
+    const user = userEvent.setup();
+    const source = await readDirectoryViewModel("en");
+    const model = { ...source, sites: source.sites.map((site, index) => index ? site : { ...site, capabilities: ["text"] }) };
+    const capability = "text";
+    navigation.query = `type=inference_platform&cap=${capability}`;
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DirectoryBrowser model={model} locale="en" />
+      </NextIntlClientProvider>,
+    );
+    await user.click(screen.getByTestId(ids.drawerTrigger));
+    await user.click(screen.getByTestId(ids.filterReset));
+    expect(screen.getByTestId(ids.filterOptionFor("type", "inference_platform"))).toHaveAttribute("aria-pressed", "false");
+    expect(new URLSearchParams(window.location.search).get("type")).toBe("inference_platform");
+    await user.click(screen.getByTestId(ids.filterApply));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("shows full endpoint paths, reviewed sources and a single-site export on detail", async () => {

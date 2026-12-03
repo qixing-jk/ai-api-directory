@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_LOCALE_CODE,
   getLocaleByCode,
+  getLocaleByAppLocale,
   getPublicDiscoveryLocales,
   isLocaleCode,
   localeStaticParams,
@@ -28,6 +29,9 @@ describe("locale registry", () => {
       ogLocale: "en_US",
       formattingLocale: "en",
     });
+    expect(getLocaleByAppLocale("zh-CN")).toMatchObject({ urlCode: "zh-cn" });
+    expect(getLocaleByAppLocale("en")).toMatchObject({ urlCode: "en" });
+    expect(getLocaleByAppLocale("fr")).toBeUndefined();
   });
 
   it("normalizes supported locale input to URL code", () => {

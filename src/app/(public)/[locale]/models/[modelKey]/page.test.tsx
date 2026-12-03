@@ -108,4 +108,76 @@ describe("model comparison offer row", () => {
 
     expect(screen.getByRole("time")).toHaveTextContent("—");
   });
+
+  it("filters currencies, restores all offers, changes ranges and sorts offers", async () => {
+    const site = curatedDirectoryRecords[0]!.site;
+    const makeOffer = (
+      slug: string,
+      currency: string,
+      amount: number,
+      age: ModelOfferViewModel["age"],
+    ): ModelOfferViewModel => ({
+      site: { ...site, slug },
+      comparable: true,
+      age,
+      model: {
+        modelKey: "model",
+        displayName: "Model",
+        family: "Model",
+        capabilities: [],
+        routeModelId: `${slug}-route`,
+        price: {
+          currency,
+          billingUnit: "per_1m_tokens",
+          inputPer1M: amount,
+          outputPer1M: amount * 2,
+          cacheReadPer1M: amount / 2,
+          cacheWritePer1M: amount,
+          isComparableTokenPrice: true,
+          observedAt: "2026-12-01T00:00:00.000Z",
+          evidenceLevel: "listed",
+        },
+      },
+    });
+    const offers = [
+      makeOffer("usd-stale-low", "USD", 0.4, "outdated"),
+      makeOffer("usd-fresh", "USD", 0.8, "fresh"),
+      makeOffer("cny", "CNY", 2.8, "outdated"),
+    ];
+    const user = (await import("@testing-library/user-event")).default.setup();
+    window.history.replaceState(null, "", "/en/models/model?keep=1");
+
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ModelComparisonPanel
+          locale="en"
+          siteCount={3}
+          comparableOffers={offers}
+          referenceOffers={[]}
+          currencies={[
+            { currency: "USD", offerCount: 2, siteCount: 2 },
+            { currency: "CNY", offerCount: 1, siteCount: 1 },
+          ]}
+          primaryCurrency="USD"
+          compareSlugs={[site.slug]}
+          initialSort="input_asc"
+          initialCurrency="USD"
+          initialRange="90d"
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(screen.getByText(/in CNY hidden/)).toBeInTheDocument();
+    expect(screen.queryByText("cny-route")).not.toBeInTheDocument();
+    await user.click(screen.getByText("Show all currencies"));
+    expect(screen.getByText("cny-route")).toBeVisible();
+    expect(screen.getByText(/Lowest recent/)).toBeInTheDocument();
+    await user.click(screen.getByTestId(modelTestIds.range("30d")));
+    expect(screen.getByTestId(modelTestIds.range("30d"))).toHaveAttribute("aria-pressed", "true");
+    expect(new URLSearchParams(window.location.search).get("range")).toBe("30d");
+    await user.click(screen.getByTestId(modelTestIds.comparisonSort));
+    await user.click(screen.getByTestId(modelTestIds.comparisonSortOption("output_asc")));
+    expect(new URLSearchParams(window.location.search).get("sort")).toBe("output_asc");
+    expect(new URLSearchParams(window.location.search).get("keep")).toBe("1");
+  });
 });

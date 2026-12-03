@@ -142,4 +142,35 @@ describe("admin review workspace", () => {
     await user.click(screen.getByTestId(ids.batchReceiptClose));
     expect(screen.queryByTestId(ids.batchReceipt)).not.toBeInTheDocument();
   });
+
+  it("approves a selected batch and reports the confirmed receipt", async () => {
+    const batchId = "approved-batch";
+    const queue = {
+      batches: [{
+        batchId, source: "admin_import", generatedAt: "2026-12-01T00:00:00Z", status: "pending",
+        zeroSecretCheck: true, review: null, summary: { riskReviewItems: 0 },
+        display: { domain: "example.com", names: ["Example"], siteTypes: ["model_provider"], endpoints: [] },
+        entries: [{ kind: "site", payload: { origin: "https://example.com", displayName: "Example" } }],
+      }],
+      stats: { batches: { pending: 1, approved: 0, rejected: 0 }, filteredTotal: 1 },
+    };
+    let submitted = false;
+    vi.mocked(fetch).mockReset().mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === "/api/admin/status") return Response.json({ configured: true });
+      if (url.includes("/batch-decision")) {
+        submitted = true;
+        return Response.json({ results: [{ batchId, ok: true, statusCode: 200 }] });
+      }
+      return Response.json(submitted ? { ...queue, batches: [] } : queue);
+    });
+    localStorage.setItem("admin-review-token", "valid");
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByTestId(ids.batchCheckbox(batchId)));
+    await user.click(screen.getByTestId(ids.batchApproveOpen));
+    await user.click(screen.getByTestId(ids.batchApproveConfirm));
+    expect(await screen.findByTestId(ids.batchReceipt)).toHaveTextContent("Published 1 batches");
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/batch-decision"), expect.objectContaining({ method: "POST" }));
+  });
 });
