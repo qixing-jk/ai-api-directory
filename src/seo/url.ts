@@ -1,3 +1,5 @@
+import type { LocaleCode } from "~/i18n/locales";
+
 const DEFAULT_SITE_URL = "http://localhost:3000";
 
 export function getSiteUrl(): string {
@@ -26,6 +28,10 @@ export function normalizePathname(pathname: string): string {
 
 export function buildCanonicalPath(pathname: string): string {
   return normalizePathname(pathname);
+}
+
+export function localizedPath(locale: LocaleCode, pathname: string): string {
+  return buildCanonicalPath(`/${locale}/${pathname}`);
 }
 
 export function buildAbsoluteUrl(pathname: string): string {

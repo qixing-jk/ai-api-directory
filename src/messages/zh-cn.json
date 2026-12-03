@@ -393,6 +393,14 @@
   "Models": {
     "title": "按模型对比价格",
     "subtitle": "横向查看各已发布站点的公开模型价格、计费单位与观测时间。",
+    "metadata": {
+      "comparisonTitle": "{model} API 价格对比 | AI API Directory",
+      "comparisonDescription": "查看已发布站点的 {model} API 价格、计费单位和观测时间。",
+      "offer": {
+        "input": { "name": "{model} 在 {site} 的输入价格", "unit": "每 100 万 token（输入）" },
+        "output": { "name": "{model} 在 {site} 的输出价格", "unit": "每 100 万 token（输出）" }
+      }
+    },
     "count": "共 {count} 个已发布模型",
     "sitesCount": "{count} 个站点",
     "searchPlaceholder": "搜索模型名称、标识、系列或路由 ID",

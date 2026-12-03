@@ -4,7 +4,7 @@ import {
   getPublicDiscoveryLocales,
   type LocaleCode,
 } from "~/i18n/locales";
-import { buildAbsoluteUrl, buildCanonicalPath, getSiteUrl } from "./url";
+import { buildAbsoluteUrl, buildCanonicalPath, getSiteUrl, localizedPath } from "./url";
 
 export type PublishedLocalePath = {
   localeCode: LocaleCode;
@@ -60,12 +60,29 @@ export function buildPublishedLanguageAlternates({
   };
 }
 
-export function getPublicDiscoveryLocalePaths(): PublishedLocalePath[] {
+export function getPublicDiscoveryLocalePaths(path = "/"): PublishedLocalePath[] {
   return getPublicDiscoveryLocales().map((locale) => ({
-    localeCode: locale.urlCode as LocaleCode,
-    path: `/${locale.urlCode}`,
+    localeCode: locale.urlCode,
+    path: localizedPath(locale.urlCode, path),
     published: true,
   }));
+}
+
+export function buildPublicPageMetadata({
+  localeCode,
+  path,
+  title,
+  description,
+}: Pick<PageMetadataInput, "localeCode" | "title" | "description"> & { path: string }): Metadata {
+  const index = getLocaleByCode(localeCode)?.publicDiscovery ?? false;
+  return buildPageMetadata({
+    localeCode,
+    canonicalPath: localizedPath(localeCode, path),
+    title,
+    description,
+    robots: { index, follow: true },
+    localePaths: index ? getPublicDiscoveryLocalePaths(path) : [],
+  });
 }
 
 export function buildPageMetadata(input: PageMetadataInput): Metadata {
@@ -75,6 +92,7 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
   }
 
   const canonicalPath = buildCanonicalPath(input.canonicalPath);
+  const images = input.openGraphImage ? [input.openGraphImage] : undefined;
 
   return {
     metadataBase: new URL(getSiteUrl()),
@@ -86,11 +104,18 @@ export function buildPageMetadata(input: PageMetadataInput): Metadata {
       includeXDefault: input.includeXDefault,
     }),
     openGraph: {
+      type: "website",
       title: input.title,
       description: input.description,
       url: buildAbsoluteUrl(canonicalPath),
       locale: locale.ogLocale,
-      images: input.openGraphImage ? [input.openGraphImage] : undefined,
+      images,
+    },
+    twitter: {
+      card: images ? "summary_large_image" : "summary",
+      title: input.title,
+      description: input.description,
+      images,
     },
     robots: input.robots,
   };

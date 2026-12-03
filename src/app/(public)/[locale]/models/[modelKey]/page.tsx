@@ -4,13 +4,16 @@ import { getTranslations } from "next-intl/server";
 import { AppLink } from "~/components/navigation/app-link";
 import { DirectoryImportDialog } from "~/features/directory/import-dialog";
 import { readModelComparison } from "~/server/directory/model-presentation";
-import { buildModelMetadata, modelPath } from "~/seo/models";
+import { buildPublicPageMetadata } from "~/seo/metadata";
+import { modelPath } from "~/seo/models";
 import { getLocaleByCode } from "~/i18n/locales";
 import { modelTestIds } from "~/components/models/test-ids";
 import { CopyControl } from "~/components/directory/copy-control";
 import { BrandMark } from "~/components/directory/brand-mark";
 import { HubBadge } from "~/components/directory/site-badges";
 import { isValidObservationDate } from "~/domain/directory/model-pricing";
+import { buildAbsoluteUrl, localizedPath } from "~/seo/url";
+import { buildModelPriceList, buildWebPage, PublicPage } from "~/seo/json-ld";
 
 export const dynamic = "force-dynamic";
 export const dynamicParams = true;
@@ -24,14 +27,20 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: "
   const { locale, modelKey } = await params;
   const comparison = await readModelComparison(modelKey);
   if (!comparison) return {};
-  const model = comparison.offers[0]!.model;
-  return buildModelMetadata(locale, modelPath(modelKey), `${model.displayName} | AI API Directory`, model.family);
+  const model = comparison.offers.find(({ site }) => site.siteCategory === "model_provider")?.model ?? comparison.offers[0]!.model;
+  const t = await getTranslations({ locale, namespace: "Models" });
+  return buildPublicPageMetadata({
+    localeCode: locale,
+    path: modelPath(modelKey),
+    title: t("metadata.comparisonTitle", { model: model.displayName }),
+    description: t("metadata.comparisonDescription", { model: model.displayName }),
+  });
 }
 
 export default async function ModelComparisonPage({ params, searchParams }: { params: Promise<{ locale: "zh-cn" | "en"; modelKey: string }>; searchParams: Promise<{ currency?: string; sort?: string }> }) {
   const [{ locale, modelKey }, query] = await Promise.all([params, searchParams]);
   const sortMode = query.sort === "output_asc" || query.sort === "blended_asc" || query.sort === "observed_desc" ? query.sort : "input_asc";
-  const [comparison, t, directoryT] = await Promise.all([readModelComparison(modelKey, sortMode), getTranslations({ locale, namespace: "Models" }), getTranslations({ locale, namespace: "Directory" })]);
+  const [comparison, t, directoryT, navigationT] = await Promise.all([readModelComparison(modelKey, sortMode), getTranslations({ locale, namespace: "Models" }), getTranslations({ locale, namespace: "Directory" }), getTranslations({ locale, namespace: "PublicNav" })]);
   if (!comparison) notFound();
   const sample = comparison.offers.find(({ site }) => site.siteCategory === "model_provider")?.model ?? comparison.offers[0]!.model;
   const allComparable = comparison.comparableOffers;
@@ -67,6 +76,7 @@ export default async function ModelComparisonPage({ params, searchParams }: { pa
   const summaryCurrency = allCurrencies ? primaryCurrency : selectedCurrency;
   const summary = comparison.currencies.find(({ currency }) => currency === summaryCurrency);
   const currencyPrices = summaryCurrency ? allComparable.filter(({ model }) => model.price?.currency === summaryCurrency) : comparable;
+  const pageUrl = buildAbsoluteUrl(localizedPath(locale, modelPath(modelKey)));
   const allOutdated = allComparable.length > 0 && allComparable.every((offer) => offer.age === "outdated");
   const formatPrice = (currency: string, value: number) => new Intl.NumberFormat(getLocaleByCode(locale)?.formattingLocale ?? locale, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value);
   const billingLabel = (unit?: string) => {
@@ -91,7 +101,32 @@ export default async function ModelComparisonPage({ params, searchParams }: { pa
       : "";
   const capabilitiesSummary = comparison.capabilities.map((value) => directoryT.has(`modelCapabilities.${value}`) ? directoryT(`modelCapabilities.${value}`) : value).join(locale === "zh-cn" ? "、" : ", ");
   const modelSummary = [sample.family, t("sitesCount", { count: siteCount }), contextSummary, capabilitiesSummary].filter(Boolean).join(" · ");
-  return <main className="mx-auto w-full max-w-[76rem] px-4 py-6 sm:px-6">
+  const comparisonDescription = t("metadata.comparisonDescription", { model: sample.displayName });
+  const priceList = buildModelPriceList({
+    url: pageUrl,
+    formatOfferName: ({ direction, model, site }) => t(`metadata.offer.${direction}.name`, { model, site }),
+    formatOfferUnit: (direction) => t(`metadata.offer.${direction}.unit`),
+    offers: [...comparable, ...reference].map(({ site, model }) => ({
+      site: site.name,
+      model: model.displayName,
+      siteUrl: buildAbsoluteUrl(localizedPath(locale, `/sites/${site.slug}`)),
+      currency: model.price?.currency,
+      inputPer1M: model.price?.inputPer1M,
+      outputPer1M: model.price?.outputPer1M,
+    })),
+  });
+  const structuredData = buildWebPage({
+    name: t("metadata.comparisonTitle", { model: sample.displayName }),
+    description: comparisonDescription,
+    url: pageUrl,
+    breadcrumbs: [
+      { name: navigationT("directory"), url: buildAbsoluteUrl(localizedPath(locale, "/")) },
+      { name: t("title"), url: buildAbsoluteUrl(localizedPath(locale, "/models")) },
+      { name: sample.displayName, url: pageUrl },
+    ],
+    mainEntity: priceList,
+  });
+  return <PublicPage data={structuredData}><main className="mx-auto w-full max-w-[76rem] px-4 py-6 sm:px-6">
     <nav className="mb-6 text-xs text-muted-foreground"><AppLink href="/" locale={locale}>{t("directory")}</AppLink> / <AppLink href="/models" locale={locale}>{t("title")}</AppLink> / {sample.displayName}</nav>
     <header className="mb-5 border-b pb-5"><h1 className="text-3xl font-semibold tracking-tight">{sample.displayName}</h1><code className="mt-1 inline-block font-mono text-sm text-muted-foreground">{sample.modelKey}</code><p className="mt-2 text-sm text-muted-foreground">{modelSummary}</p></header>
     {comparable.length > 0 && <dl className="mb-5 grid grid-cols-2 divide-x divide-y border-y sm:grid-cols-4 sm:divide-y-0">{[
@@ -107,7 +142,7 @@ export default async function ModelComparisonPage({ params, searchParams }: { pa
     {currencies.length > 1 && <div className="mb-4 flex flex-wrap gap-2 text-xs"><a data-testid={modelTestIds.currency("all")} href={`/${locale}/models/${encodeURIComponent(modelKey)}?currency=all`} aria-current={allCurrencies ? "page" : undefined} className={`rounded-full border px-3 py-1 ${allCurrencies ? "bg-surface-muted font-medium" : ""}`}>{t("compare.currencyAll")}</a>{currencies.map((currency) => <a data-testid={modelTestIds.currency(currency)} key={currency} href={`/${locale}/models/${encodeURIComponent(modelKey)}?currency=${currency}`} aria-current={selectedCurrency === currency ? "page" : undefined} className={`rounded-full border px-3 py-1 ${selectedCurrency === currency ? "bg-surface-muted font-medium" : ""}`}>{currency} ({allComparable.filter(({ model }) => model.price?.currency === currency).length})</a>)}</div>}
     {comparable.length > 0 && <section data-testid={modelTestIds.comparableSection} aria-label={t("compare.comparableSection")}><h2 className="mb-2 text-sm font-semibold">{t("compare.comparableSection")}</h2>{currencies.filter((currency) => !selectedCurrency || currency === selectedCurrency).map((currency) => <div key={currency}><h3 className="border-y bg-surface-muted px-3 py-2 font-mono text-xs">{currency} · {t("compare.unitLabel")}</h3><div className="hidden grid-cols-[minmax(0,1.5fr)_1fr_1fr_1fr_auto] gap-3 border-b bg-surface-muted/40 px-3 py-2 text-xs text-muted-foreground sm:grid"><span>{t("compare.siteColumn")}</span><span>{directoryT("modelPrice.input")}/1M</span><span>{directoryT("modelPrice.output")}/1M</span><span>{t("compare.billingColumn")}</span><span>{t("compare.actionColumn")}</span></div><div className="divide-y border-b">{comparable.filter(({ model }) => model.price?.currency === currency).map(({ site, model, age }) => { const lowest = lowestForCurrency(currency).get(`${site.slug}:${model.routeModelId}`); return <OfferRow key={`${site.slug}:${model.modelKey}:${model.routeModelId}`} site={site} model={model} age={age} locale={locale} lowestLabel={lowest?.label} lowestTone={lowest?.tone} labels={{ staleAging: t("compare.staleAging"), staleOutdated: t("compare.staleOutdated"), details: t("compare.details"), copyRouteId: t("copyRouteId"), copiedRouteId: t("copiedRouteId"), notComparable: t("compare.notComparable"), pricesUnavailable: directoryT("pricesUnavailable"), input: directoryT("modelPrice.input"), output: directoryT("modelPrice.output"), perRequestUnit: directoryT("modelBilling.perRequestUnit"), billing: billingLabel(model.price?.billingUnit), evidence: evidenceLabel(model.price?.evidenceLevel), cacheRead: directoryT("modelPrice.cacheRead"), cacheWrite: directoryT("modelPrice.cacheWrite"), requestFee: directoryT("modelPrice.requestFee"), minimumRecharge: directoryT("modelPrice.minimumRecharge")}} importAction={<DirectoryImportDialog testId={modelTestIds.import(site.slug, model.routeModelId)} key={`${site.slug}:${model.routeModelId}`} site={site} json={JSON.stringify({ schemaVersion: "1", generatedAt: comparison.generatedAt, sites: [site] }, null, 2)} />} />; })}</div></div>)}</section>}
     {reference.length > 0 && <section data-testid={modelTestIds.referenceSection} className="mt-7" aria-label={t("compare.referenceSection")}><h2 className="mb-2 border-y bg-surface-muted px-3 py-2 text-sm font-semibold">{t("compare.referenceSection")}</h2><div className="divide-y border-b">{reference.map(({ site, model, age }) => <OfferRow key={`${site.slug}:${model.modelKey}:${model.routeModelId}`} site={site} model={model} age={age} locale={locale} labels={{ staleAging: t("compare.staleAging"), staleOutdated: t("compare.staleOutdated"), details: t("compare.details"), copyRouteId: t("copyRouteId"), copiedRouteId: t("copiedRouteId"), notComparable: t("compare.notComparable"), pricesUnavailable: directoryT("pricesUnavailable"), input: directoryT("modelPrice.input"), output: directoryT("modelPrice.output"), perRequestUnit: directoryT("modelBilling.perRequestUnit"), billing: billingLabel(model.price?.billingUnit), evidence: evidenceLabel(model.price?.evidenceLevel), cacheRead: directoryT("modelPrice.cacheRead"), cacheWrite: directoryT("modelPrice.cacheWrite"), requestFee: directoryT("modelPrice.requestFee"), minimumRecharge: directoryT("modelPrice.minimumRecharge")}} importAction={<DirectoryImportDialog testId={modelTestIds.import(site.slug, model.routeModelId)} key={`${site.slug}:${model.routeModelId}`} site={site} json={JSON.stringify({ schemaVersion: "1", generatedAt: comparison.generatedAt, sites: [site] }, null, 2)} />} />)}</div></section>}
-  </main>;
+  </main></PublicPage>;
 }
 
 export function OfferRow({ site, model, age, locale, labels, lowestLabel, lowestTone, importAction }: { site: NonNullable<Awaited<ReturnType<typeof readModelComparison>>>["offers"][number]["site"]; model: NonNullable<Awaited<ReturnType<typeof readModelComparison>>>["offers"][number]["model"]; age: "fresh" | "aging" | "outdated"; locale: "zh-cn" | "en"; lowestLabel?: string; lowestTone?: "text-success" | "text-warning"; labels: { staleAging: string; staleOutdated: string; details: string; notComparable: string; pricesUnavailable: string; input: string; output: string; perRequestUnit: string; billing: string; evidence: string; cacheRead: string; cacheWrite: string; requestFee: string; minimumRecharge: string; copyRouteId: string; copiedRouteId: string }; importAction?: React.ReactNode }) {

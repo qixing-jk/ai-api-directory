@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { directoryTestIds as ids } from "../src/components/directory/test-ids";
@@ -179,6 +179,160 @@ test.beforeAll(async () => {
     "utf8",
   );
   await rename(temporaryFixturePath, fixturePath);
+});
+
+async function readCrawlerPage(request: APIRequestContext, page: Page, path: string) {
+  const response = await request.get(path, { headers: { "User-Agent": "Twitterbot/1.0" } });
+  const parsed = await page.evaluate((html) => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return {
+      lang: doc.documentElement.lang,
+      title: doc.title,
+      links: Array.from(doc.head.querySelectorAll("link[rel=canonical], link[hreflang]"), (link) => ({
+        href: link.getAttribute("href"),
+        hreflang: link.getAttribute("hreflang"),
+      })),
+      meta: Object.fromEntries(Array.from(doc.head.querySelectorAll("meta[content]"), (tag) => [
+        tag.getAttribute("name") ?? tag.getAttribute("property"),
+        tag.getAttribute("content"),
+      ])),
+      structuredData: Array.from(doc.querySelectorAll('script[type="application/ld+json"]'), (script) => JSON.parse(script.textContent ?? "")),
+    };
+  }, await response.text());
+  return { status: response.status(), ...parsed };
+}
+
+const seoOrigin = (process.env.NEXT_PUBLIC_SITE_URL ?? process.env.SITE_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+
+test("renders localized model comparison metadata for crawlers", async ({ request, page }) => {
+  const path = "/zh-cn/models/gpt-4-1-mini";
+  const canonical = `${seoOrigin}${path}`;
+  const result = await readCrawlerPage(request, page, `${path}?currency=all&sort=output_asc`);
+
+  expect(result.status).toBe(200);
+  expect(result.lang).toBe("zh-CN");
+  expect(result.title).toBe("GPT-4.1 mini API 价格对比 | AI API Directory");
+  expect(result.links).toEqual([
+    { href: canonical, hreflang: null },
+    { href: canonical, hreflang: "zh-CN" },
+  ]);
+  expect(result.meta).toMatchObject({
+    description: expect.stringContaining("GPT-4.1 mini"),
+    "og:title": result.title,
+    "og:description": result.meta.description,
+    "og:type": "website",
+    "og:url": canonical,
+    "og:locale": "zh_CN",
+    "twitter:card": "summary",
+    "twitter:title": result.title,
+    "twitter:description": result.meta.description,
+  });
+  expect(result.structuredData).toHaveLength(1);
+  expect(JSON.stringify(result.structuredData)).not.toContain("reviewed public model pricing fixture");
+
+  const english = await readCrawlerPage(request, page, "/en/models/gpt-4-1-mini");
+  expect(english.status).toBe(200);
+  expect(english.lang).toBe("en");
+  expect(english.title).toBe("GPT-4.1 mini API pricing comparison | AI API Directory");
+  expect(english.links).toEqual([
+    { href: `${seoOrigin}/en/models/gpt-4-1-mini`, hreflang: null },
+  ]);
+  expect(english.meta.robots).toContain("noindex");
+  expect(english.meta["og:locale"]).toBe("en_US");
+
+  for (const [crawlerPage, url, offers] of [
+    [result, canonical, [
+      ["GPT-4.1 mini 在 OpenAI 的输入价格", "每 100 万 token（输入）", 0.4],
+      ["GPT-4.1 mini 在 OpenAI 的输出价格", "每 100 万 token（输出）", 1.6],
+    ]],
+    [english, `${seoOrigin}/en/models/gpt-4-1-mini`, [
+      ["GPT-4.1 mini input price at OpenAI", "per 1 million tokens (input)", 0.4],
+      ["GPT-4.1 mini output price at OpenAI", "per 1 million tokens (output)", 1.6],
+    ]],
+  ] as const) {
+    expect(crawlerPage.structuredData[0], `Structured offers for ${crawlerPage.lang}`).toMatchObject({
+      "@type": "WebPage",
+      url,
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: expect.arrayContaining(offers.map(([name, unitText, amount]) =>
+          expect.objectContaining({
+            item: expect.objectContaining({
+              "@type": "Offer",
+              name,
+              priceSpecification: {
+                "@type": "UnitPriceSpecification",
+                price: amount,
+                priceCurrency: "USD",
+                unitText,
+              },
+            }),
+          }),
+        )),
+      },
+    });
+  }
+
+  const directory = await readCrawlerPage(request, page, "/zh-cn");
+  expect(directory.status).toBe(200);
+  expect(directory.structuredData[0]).toMatchObject({
+    "@type": "ItemList",
+    url: `${seoOrigin}/zh-cn`,
+    itemListElement: expect.arrayContaining([
+      expect.objectContaining({ item: expect.objectContaining({ name: "OpenAI", url: `${seoOrigin}/zh-cn/sites/openai` }) }),
+    ]),
+  });
+
+  const catalog = await readCrawlerPage(request, page, "/zh-cn/models");
+  expect(catalog.status).toBe(200);
+  expect(catalog.links).toEqual([
+    { href: `${seoOrigin}/zh-cn/models`, hreflang: null },
+    { href: `${seoOrigin}/zh-cn/models`, hreflang: "zh-CN" },
+  ]);
+  expect(catalog.meta).toMatchObject({
+    description: expect.stringContaining("已发布站点"),
+    "og:url": `${seoOrigin}/zh-cn/models`,
+    "twitter:card": "summary",
+  });
+  expect(catalog.structuredData[0]).toMatchObject({
+    "@type": "ItemList",
+    url: `${seoOrigin}/zh-cn/models`,
+    itemListElement: expect.arrayContaining([
+      expect.objectContaining({ item: expect.objectContaining({ name: "GPT-4.1 mini", url: `${seoOrigin}/zh-cn/models/gpt-4-1-mini` }) }),
+    ]),
+  });
+
+  const site = await readCrawlerPage(request, page, "/zh-cn/sites/openai");
+  expect(site.status).toBe(200);
+  expect(site.links).toEqual([
+    { href: `${seoOrigin}/zh-cn/sites/openai`, hreflang: null },
+    { href: `${seoOrigin}/zh-cn/sites/openai`, hreflang: "zh-CN" },
+  ]);
+  expect(site.meta).toMatchObject({
+    description: expect.stringContaining("OpenAI"),
+    "og:url": `${seoOrigin}/zh-cn/sites/openai`,
+    "og:type": "website",
+    "twitter:card": "summary",
+  });
+  expect(site.structuredData[0]).toMatchObject({
+    "@type": "WebPage",
+    url: `${seoOrigin}/zh-cn/sites/openai`,
+    mainEntity: { "@type": "Service", name: "OpenAI", url: `${seoOrigin}/zh-cn/sites/openai` },
+  });
+
+  const sitemap = await request.get("/sitemap.xml");
+  const sitemapXml = await sitemap.text();
+  expect(sitemap.status()).toBe(200);
+  expect(sitemapXml).toContain(`${seoOrigin}/zh-cn/sites/openai`);
+  expect(sitemapXml).toContain(`${seoOrigin}/zh-cn/models/gpt-4-1-mini`);
+  expect(sitemapXml).not.toContain("/en/sites/");
+  expect(sitemapXml).not.toContain("/en/models/");
+  expect(sitemapXml).not.toContain("phase2-rejected-site");
+  expect(sitemapXml).not.toContain("rejected-unpublished-model");
+
+  expect((await readCrawlerPage(request, page, "/zh-cn/sites/phase2-rejected-site")).status).toBe(404);
+  const missingModel = await readCrawlerPage(request, page, "/zh-cn/models/rejected-unpublished-model");
+  expect(missingModel.structuredData).toEqual([]);
 });
 
 test("catalog sorts known context windows first from largest to smallest", async ({ page }) => {

@@ -4,6 +4,8 @@ import {
   getPublicDiscoverySitemapRecords,
   getRobotsAllowedPaths,
 } from "./sitemap";
+import { getDirectorySitemapRecords } from "./directory";
+import { getModelSitemapRecords } from "./models";
 
 describe("sitemap helpers", () => {
   beforeEach(() => {
@@ -54,6 +56,19 @@ describe("sitemap helpers", () => {
         url: "http://localhost:3000/zh-cn/directory",
         lastModified,
       },
+    ]);
+  });
+
+  it("keeps sitemap detail records to published canonical site and model slugs", () => {
+    expect(getDirectorySitemapRecords([
+      { slug: "openai", updatedAt: "2026-12-01T00:00:00.000Z" },
+      { slug: "not published", updatedAt: "2026-12-01T00:00:00.000Z" },
+    ]).map(({ path }) => path)).toEqual(["/zh-cn/sites/openai"]);
+
+    expect(getModelSitemapRecords(["gpt-4-1-mini", "gpt-4-1-mini", "rejected model"])
+      .map(({ path }) => path)).toEqual([
+      "/zh-cn/models",
+      "/zh-cn/models/gpt-4-1-mini",
     ]);
   });
 });

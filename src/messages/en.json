@@ -393,6 +393,14 @@
   "Models": {
     "title": "Compare model pricing",
     "subtitle": "Compare reviewed public model prices, billing units, and observation dates across sites.",
+    "metadata": {
+      "comparisonTitle": "{model} API pricing comparison | AI API Directory",
+      "comparisonDescription": "Compare public {model} API prices, billing units, and observation dates from published sites.",
+      "offer": {
+        "input": { "name": "{model} input price at {site}", "unit": "per 1 million tokens (input)" },
+        "output": { "name": "{model} output price at {site}", "unit": "per 1 million tokens (output)" }
+      }
+    },
     "count": "{count, plural, one {# published model} other {# published models}}",
     "sitesCount": "{count, plural, one {# site} other {# sites}}",
     "searchPlaceholder": "Search models, keys, families, or route IDs",
