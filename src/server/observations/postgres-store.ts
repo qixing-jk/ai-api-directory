@@ -18,6 +18,8 @@ import {
   directoryProjection,
   emptyDirectoryProjection,
   rebuildDirectoryProjection,
+  resolvePublishedBatchSiteSlugAliases,
+  resolvePublishedSiteSlugAliases,
 } from "./publication";
 import {
   createObservationCandidateAppender,
@@ -31,6 +33,7 @@ import {
 } from "./store";
 import { summarizeObservationPlan } from "~/server/db/repositories/observation-candidates";
 import { buildObservationQueueIndex } from "./queue-index";
+import { appendPublishedPriceHistory, applyPriceHistoryBackfill, emptyPriceHistoryProjection, priceHistoryProjection, rollbackPriceHistoryBackfill, type PriceHistoryProjection } from "./price-history";
 import type { AdminObservationQueueResponse, AdminQueueFilters } from "~/contracts/admin/observation-queue";
 import type { ObservationReviewStatus } from "~/domain/observation/review";
 
@@ -52,6 +55,10 @@ export function createPostgresObservationStore<
       projectionIdentity.projectionKey,
     ),
     eq(publishedProjectionRecords.locale, projectionIdentity.locale),
+  );
+  const historyFilter = and(
+    eq(publishedProjectionRecords.projectionKey, priceHistoryProjection.key),
+    eq(publishedProjectionRecords.locale, priceHistoryProjection.locale),
   );
   const selectProjection = (client: PgDatabase<T, Schema>) =>
     client
@@ -226,6 +233,23 @@ export function createPostgresObservationStore<
     }
     return [timeOrder, asc(observationBatches.batchId)];
   }
+  async function readBatches(client: typeof db = db): Promise<ObservationBatchRecord[]> {
+    const rows = await client
+      .select({ metadata: observationBatches.metadata, summary: observationBatches.summary, review: observationBatches.review, entry: selectEntries })
+      .from(observationBatches)
+      .innerJoin(observationCandidates, eq(observationCandidates.batchId, observationBatches.batchId))
+      .orderBy(observationCandidates.ordinal);
+    const batches = new Map<string, ObservationBatchRecord & { entries: ObservationCandidateEntry[] }>();
+    for (const { metadata, summary, review, entry } of rows) {
+      let batch = batches.get(metadata.batchId);
+      if (!batch) {
+        batch = { metadata, summary, entries: [], review };
+        batches.set(metadata.batchId, batch);
+      }
+      batch.entries.push(entry as ObservationCandidateEntry);
+    }
+    return [...batches.values()];
+  }
   return {
     queryQueue,
     async appendBatch(input, options) {
@@ -306,33 +330,7 @@ export function createPostgresObservationStore<
       return { storage: "postgres", ...totals };
     },
     async listBatches() {
-      const rows = await db
-        .select({
-          metadata: observationBatches.metadata,
-          summary: observationBatches.summary,
-          review: observationBatches.review,
-          entry: selectEntries,
-        })
-        .from(observationBatches)
-        .innerJoin(
-          observationCandidates,
-          eq(observationCandidates.batchId, observationBatches.batchId),
-        )
-        .orderBy(observationCandidates.ordinal);
-      const batches = new Map<
-        string,
-        ObservationBatchRecord & { entries: ObservationCandidateEntry[] }
-      >();
-      for (const { metadata, summary, review, entry } of rows) {
-        let batch = batches.get(metadata.batchId);
-        if (!batch) {
-          batch = { metadata, summary, entries: [], review };
-          batches.set(metadata.batchId, batch);
-        }
-        // The intake writer persists kind and its corresponding payload together.
-        batch.entries.push(entry as ObservationCandidateEntry);
-      }
-      return [...batches.values()];
+      return readBatches();
     },
     async decide(command) {
       return db.transaction(async (tx) => {
@@ -382,6 +380,44 @@ export function createPostgresObservationStore<
               updatedAt: new Date(review.publication.publishedAt),
             })
             .where(projectionFilter);
+          await tx
+            .insert(publishedProjectionRecords)
+            .values({
+              projectionKey: priceHistoryProjection.key,
+              locale: priceHistoryProjection.locale,
+              family: directoryProjection.family,
+              payload: emptyPriceHistoryProjection,
+              sourceCheckpointScope: priceHistoryProjection.key,
+              sourceCheckpointVersion: 0,
+              projectionPolicyVersion: priceHistoryProjection.policyVersion,
+            })
+            .onConflictDoNothing({
+              target: [publishedProjectionRecords.projectionKey, publishedProjectionRecords.locale],
+            });
+          const [historyRow] = await tx
+            .select({ payload: publishedProjectionRecords.payload, version: publishedProjectionRecords.sourceCheckpointVersion })
+            .from(publishedProjectionRecords)
+            .where(historyFilter)
+            .for("update");
+          const history = appendPublishedPriceHistory(
+            entries as ObservationCandidateEntry[],
+            projection.records,
+            historyRow ? (historyRow.payload as unknown as PriceHistoryProjection) : emptyPriceHistoryProjection,
+            resolvePublishedSiteSlugAliases(
+              entries as ObservationCandidateEntry[],
+              mapDirectoryProjectionPayload(row.payload).records,
+              projection.records,
+            ),
+          );
+          await tx
+            .update(publishedProjectionRecords)
+            .set({
+              payload: history,
+              sourceCheckpointVersion: history.version,
+              projectionPolicyVersion: priceHistoryProjection.policyVersion,
+              updatedAt: new Date(review.publication.publishedAt),
+            })
+            .where(historyFilter);
         }
         if (review !== batch.review) {
           await tx
@@ -395,6 +431,58 @@ export function createPostgresObservationStore<
     async readPublishedDirectory() {
       const [row] = await selectProjection(db);
       return row ? mapDirectoryProjectionPayload(row.payload).records : [];
+    },
+    async readPublishedPriceHistory() {
+      const [row] = await db
+        .select({ payload: publishedProjectionRecords.payload })
+        .from(publishedProjectionRecords)
+        .where(historyFilter);
+      const projection = row?.payload as unknown as PriceHistoryProjection | undefined;
+      return projection?.records ?? [];
+    },
+    async backfillPublishedPriceHistory() {
+      return db.transaction(async (tx) => {
+        await tx.insert(publishedProjectionRecords).values({
+          projectionKey: priceHistoryProjection.key,
+          locale: priceHistoryProjection.locale,
+          family: directoryProjection.family,
+          payload: emptyPriceHistoryProjection,
+          sourceCheckpointScope: priceHistoryProjection.key,
+          sourceCheckpointVersion: 0,
+          projectionPolicyVersion: priceHistoryProjection.policyVersion,
+        }).onConflictDoNothing({ target: [publishedProjectionRecords.projectionKey, publishedProjectionRecords.locale] });
+        const [row] = await tx.select({ payload: publishedProjectionRecords.payload }).from(publishedProjectionRecords).where(historyFilter).for("update");
+        const batches = await readBatches(tx as unknown as typeof db);
+        const [directoryRow] = await selectProjection(tx);
+        const directory = directoryRow ? mapDirectoryProjectionPayload(directoryRow.payload).records : [];
+        const current = row?.payload as unknown as PriceHistoryProjection ?? emptyPriceHistoryProjection;
+        const result = applyPriceHistoryBackfill(resolvePublishedBatchSiteSlugAliases(batches), directory, current, new Date().toISOString());
+        if (result.projection !== current) await tx.update(publishedProjectionRecords).set({
+          payload: result.projection,
+          sourceCheckpointVersion: result.projection.version,
+          projectionPolicyVersion: priceHistoryProjection.policyVersion,
+          updatedAt: new Date(),
+        }).where(historyFilter);
+        return result.report;
+      });
+    },
+    async rollbackPublishedPriceHistoryBackfill() {
+      return db.transaction(async (tx) => {
+        const [row] = await tx.select({ payload: publishedProjectionRecords.payload }).from(publishedProjectionRecords).where(historyFilter).for("update");
+        const current = row?.payload as unknown as PriceHistoryProjection | undefined;
+        if (!current?.backfill) return false;
+        const batches = await readBatches(tx as unknown as typeof db);
+        const [directoryRow] = await selectProjection(tx);
+        const directory = directoryRow ? mapDirectoryProjectionPayload(directoryRow.payload).records : [];
+        const restored = rollbackPriceHistoryBackfill(resolvePublishedBatchSiteSlugAliases(batches), directory, current);
+        await tx.update(publishedProjectionRecords).set({
+          payload: restored,
+          sourceCheckpointVersion: restored.version,
+          projectionPolicyVersion: priceHistoryProjection.policyVersion,
+          updatedAt: new Date(),
+        }).where(historyFilter);
+        return true;
+      });
     },
   };
 }

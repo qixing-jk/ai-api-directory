@@ -11,7 +11,7 @@ import { directorySitePath } from "~/seo/directory";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ locale: LocaleCode; slug: string }> };
+type Props = { params: Promise<{ locale: LocaleCode; slug: string }>; searchParams: Promise<{ range?: string }> };
 
 export async function generateMetadata({ params }: Props) {
   const { locale, slug } = await params;
@@ -20,10 +20,11 @@ export async function generateMetadata({ params }: Props) {
   return buildDirectorySiteMetadata(locale, site);
 }
 
-export default async function SitePage({ params }: Props) {
-  const { locale, slug } = await params;
+export default async function SitePage({ params, searchParams }: Props) {
+  const [{ locale, slug }, query] = await Promise.all([params, searchParams]);
+  const range = query.range === "30d" || query.range === "all" ? query.range : "90d";
   const [model, t] = await Promise.all([
-    readSiteDetailViewModel(locale, slug),
+    readSiteDetailViewModel(locale, slug, range),
     getTranslations({ locale, namespace: "PublicNav" }),
   ]);
   if (!model) notFound();

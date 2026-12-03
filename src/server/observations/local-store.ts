@@ -18,8 +18,11 @@ import { mapDirectoryProjectionPayload } from "~/server/db/mappers/public-projec
 import {
   emptyDirectoryProjection,
   rebuildDirectoryProjection,
+  resolvePublishedBatchSiteSlugAliases,
+  resolvePublishedSiteSlugAliases,
   type DirectoryProjectionSnapshot,
 } from "./publication";
+import { appendPublishedPriceHistory, applyPriceHistoryBackfill, emptyPriceHistoryProjection, rollbackPriceHistoryBackfill, type PriceHistoryProjection } from "./price-history";
 import {
   createObservationCandidateAppender,
   createObservationCandidateWriteSource,
@@ -84,8 +87,9 @@ async function writeNewJson(
 
 type ReviewEvent = {
   batchId: string;
-  review: ObservationReview;
+  review?: ObservationReview | null;
   projection?: DirectoryProjectionSnapshot;
+  priceHistory?: PriceHistoryProjection;
 };
 
 async function readReviewHistory(directory: string) {
@@ -97,7 +101,7 @@ async function readReviewHistory(directory: string) {
       const event = await readJsonFile<ReviewEvent>(
         join(directory, `${version}.json`),
       );
-      reviews.set(event.batchId, event.review);
+      if (event.review) reviews.set(event.batchId, event.review);
       if (event.projection) projection = event.projection;
     } catch (error) {
       if (!isMissingFile(error)) throw error;
@@ -220,6 +224,12 @@ export function createLocalObservationStore(
             projection,
             review.publication.publishedAt,
           );
+          event.priceHistory = appendPublishedPriceHistory(
+            batch.entries,
+            event.projection.records,
+            await readPriceHistoryProjection(),
+            resolvePublishedSiteSlugAliases(batch.entries, projection.records, event.projection.records),
+          );
         }
         if (await writeNewJson(reviewDirectory, `${version}.json`, event)) {
           invalidateBatchesCache();
@@ -232,5 +242,42 @@ export function createLocalObservationStore(
       return mapDirectoryProjectionPayload({ records: projection.records })
         .records;
     },
+    async readPublishedPriceHistory() {
+      return (await readPriceHistoryProjection()).records;
+    },
+    async backfillPublishedPriceHistory() {
+      while (true) {
+        const { version, projection: directoryProjection } = await readReviewHistory(reviewDirectory);
+        const batches = await readBatches();
+        const current = await readPriceHistoryProjection();
+        const result = applyPriceHistoryBackfill(resolvePublishedBatchSiteSlugAliases(batches), directoryProjection.records, current, new Date().toISOString());
+        if (current.backfill) return result.report;
+        const event: ReviewEvent = { batchId: "price-history-backfill", review: null, priceHistory: result.projection };
+        if (await writeNewJson(reviewDirectory, `${version}.json`, event)) return result.report;
+      }
+    },
+    async rollbackPublishedPriceHistoryBackfill() {
+      while (true) {
+        const { version, projection: directoryProjection } = await readReviewHistory(reviewDirectory);
+        const batches = await readBatches();
+        const current = await readPriceHistoryProjection();
+        if (!current.backfill) return false;
+        const restored = rollbackPriceHistoryBackfill(resolvePublishedBatchSiteSlugAliases(batches), directoryProjection.records, current);
+        const event: ReviewEvent = { batchId: "price-history-backfill-rollback", review: null, priceHistory: restored };
+        if (await writeNewJson(reviewDirectory, `${version}.json`, event)) return true;
+      }
+    },
   };
+
+  async function readPriceHistoryProjection() {
+    const files = (await listFiles(reviewDirectory))
+      .filter((name) => /^\d+\.json$/.test(name))
+      .sort((left, right) => Number(left.slice(0, -5)) - Number(right.slice(0, -5)));
+    let projection = emptyPriceHistoryProjection;
+    for (const file of files) {
+      const event = await readJsonFile<ReviewEvent>(join(reviewDirectory, file));
+      if (event.priceHistory) projection = event.priceHistory;
+    }
+    return projection;
+  }
 }

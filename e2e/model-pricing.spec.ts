@@ -180,6 +180,41 @@ test.beforeAll(async () => {
     "utf8",
   );
   await rename(temporaryFixturePath, fixturePath);
+  await writeFile(join(reviewDirectory, "2.json"), JSON.stringify({
+    batchId: "price-history-fixture",
+    priceHistory: {
+      version: 1,
+      records: [{
+        siteSlug: "openai",
+        modelKey: "gpt-4-1-mini",
+        routeModelId: "gpt-4.1-mini",
+        quality: "ok",
+        series: [{
+          currency: "USD",
+          billingUnit: "per_1m_tokens",
+          metric: "inputPer1M",
+          crossSiteComparable: true,
+          totalPoints: 2,
+          downsampled: false,
+          points: [
+            { observedAt: "2026-11-01T00:00:00.000Z", amount: 0.35, evidenceLevel: "listed" },
+            { observedAt: "2026-12-01T00:00:00.000Z", amount: 0.4, evidenceLevel: "observed" },
+          ],
+        }, {
+          currency: "USD",
+          billingUnit: "per_1m_tokens",
+          metric: "outputPer1M",
+          crossSiteComparable: true,
+          totalPoints: 2,
+          downsampled: false,
+          points: [
+            { observedAt: "2026-11-01T00:00:00.000Z", amount: 1.3, evidenceLevel: "listed" },
+            { observedAt: "2026-12-01T00:00:00.000Z", amount: 1.6, evidenceLevel: "observed" },
+          ],
+        }],
+      }],
+    },
+  }), "utf8");
 });
 
 async function readCrawlerPage(request: APIRequestContext, page: Page, path: string) {
@@ -700,6 +735,41 @@ test("model catalog and comparison routes render published fixture observations"
   await expect(page.getByTestId(ids.results).getByText("Price observed over 90 days ago")).toHaveCount(0);
   await page.screenshot({ path: join(phase3, "site-cards-with-pricing.png"), fullPage: true, animations: "disabled" });
   expect(consoleErrors).toEqual([]);
+});
+
+test("renders price-history summaries and the site-detail evidence table in Chromium", async ({ page }) => {
+  const phase3 = join(process.cwd(), "playwright-report", "phase3-models");
+  await mkdir(phase3, { recursive: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/en/models/gpt-4-1-mini");
+  await page.waitForLoadState("networkidle");
+  const chart = page.getByTestId("price-history-chart").first();
+  await expect(chart).toHaveAttribute("aria-label", /OpenAI.*GPT-4\.1 mini.*Input price.*90 days.*2 observations.*\$0\.35.*\$0\.40/);
+  await expect(page.getByTestId("price-history-table")).toHaveCount(0);
+  await page.screenshot({ path: join(phase3, "model-comparison-price-history.png"), fullPage: true, animations: "disabled" });
+  await page.getByRole("link", { name: "Details", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/en\/sites\/openai\?range=90d#price-history-table-gpt-4-1-mini-gpt-4\.1-mini$/);
+  const targetHistory = page.locator('[id="price-history-table-gpt-4-1-mini-gpt-4.1-mini"]');
+  await expect(targetHistory).toHaveAttribute("open", "");
+  const inputHistory = targetHistory.getByRole("table", { name: "OpenAI · GPT-4.1 mini · Input" });
+  await expect(inputHistory).toBeVisible();
+  await expect(inputHistory.getByRole("cell", { name: "$0.35", exact: true })).toBeVisible();
+
+  await page.goto("/en/sites/openai");
+  await expect(page.getByTestId("price-history-range")).toBeVisible();
+  await expect(page.locator('[id="model-price-gpt-4-1-mini-gpt-4.1-mini"]')).toBeVisible();
+  const summary = page.getByTestId("price-history-summary").first();
+  await expect(summary.getByTestId("price-history-table")).toHaveAttribute("id", "price-history-table-gpt-4-1-mini-gpt-4.1-mini");
+  await summary.getByTestId("price-history-table").locator("summary").press("Enter");
+  await expect(summary.locator("table").first().getByRole("columnheader")).toHaveCount(4);
+  await expect(summary.getByRole("row").nth(1)).toContainText("—");
+  await expect(summary.getByTestId("price-history-metric-outputPer1M")).toContainText("Output price");
+  await expect(summary.getByTestId("price-history-metric-outputPer1M")).toContainText("$1.60");
+  await page.screenshot({ path: join(phase3, "site-detail-price-history.png"), fullPage: true, animations: "disabled" });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectMobileFit(page);
+  await page.screenshot({ path: join(phase3, "site-detail-price-history-390.png"), fullPage: true, animations: "disabled" });
 });
 
 test("captures the zero-published catalog state", async ({ page }) => {

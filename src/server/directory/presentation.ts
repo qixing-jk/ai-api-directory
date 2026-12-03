@@ -7,6 +7,8 @@ import type {
 } from "~/view-models/directory";
 import { loadPublicDirectory } from "./published-source";
 import { isDirectlyComparableOffer, summarizeDirectoryPrices } from "~/domain/directory/model-pricing";
+import { buildPriceHistory, type PriceHistoryMetric, type PriceHistoryWindow, type RoutePriceHistory } from "~/domain/directory/price-history";
+import { readPublishedObservationPriceHistory } from "~/server/observations/runtime-store";
 
 // Protocol labels describe the listed endpoints and come from their reviewed public docs.
 const endpointProtocols: Partial<
@@ -42,10 +44,12 @@ export async function readDirectoryViewModel(
 export async function readSiteDetailViewModel(
   locale: LocaleCode,
   slug: string,
+  window: PriceHistoryWindow = "90d",
 ): Promise<SiteDetailViewModel | null> {
-  const [{ directory, sources }, messages] = await Promise.all([
+  const [{ directory, sources }, messages, history] = await Promise.all([
     loadPublicDirectory(),
     loadMessages(locale),
+    readPublishedObservationPriceHistory(),
   ]);
   const site = directory.sites.find((entry) => entry.slug === slug);
   if (!site) return null;
@@ -55,6 +59,7 @@ export async function readSiteDetailViewModel(
   }
   return {
     ...buildSiteViewModel(site, messages),
+    priceHistoryRange: window,
     protocol:
       site.verificationStatus === "official_docs"
         ? endpointProtocols[slug]
@@ -68,8 +73,34 @@ export async function readSiteDetailViewModel(
     sources: sources.get(slug) ?? [],
     importJson: JSON.stringify({ ...directory, sites: [site] }, null, 2),
     importSite: site,
-    models: (site.models ?? []).map((item) => ({ ...item, siteCount: modelSiteCounts.get(item.modelKey) ?? 1 })),
+    models: (site.models ?? []).map((item) => ({ ...item, siteCount: modelSiteCounts.get(item.modelKey) ?? 1, priceHistory: historyFor(history, item, slug, window, directory.generatedAt) })),
   };
+}
+
+function historyFor(
+  history: readonly RoutePriceHistory[],
+  model: NonNullable<PublicDirectorySiteDto["models"]>[number],
+  siteSlug: string,
+  window: PriceHistoryWindow,
+  referenceAt: string,
+) {
+  const route = history.find((record) => record.siteSlug === siteSlug && record.modelKey === model.modelKey && record.routeModelId === model.routeModelId);
+  const observations = (route?.series ?? []).flatMap((series) => series.points.map((point) => ({
+    currency: series.currency,
+    billingUnit: series.billingUnit,
+    isComparableTokenPrice: series.crossSiteComparable,
+    observedAt: point.observedAt,
+    evidenceLevel: point.evidenceLevel,
+    [series.metric]: point.amount,
+  })));
+  if (route?.quality === "conflict") return { status: "conflict" as const, points: [], hasTrend: false, currencyChanged: false, unitChanged: false, stale: "fresh" as const };
+  const primary = buildPriceHistory(observations, model.price, window, referenceAt);
+  const relatedMetrics = [...new Set((route?.series ?? []).map(({ metric }) => metric))]
+    .filter((metric) => metric !== primary.metric)
+    .map((metric) => buildPriceHistory(observations, model.price, window, referenceAt, metric as PriceHistoryMetric))
+    .filter(({ points }) => points.length > 0)
+    .map(({ status, metric, points, direction, delta, percentChange }) => ({ status, metric, points, direction, delta, percentChange }));
+  return relatedMetrics.length ? { ...primary, relatedMetrics } : primary;
 }
 
 function buildSiteViewModel(

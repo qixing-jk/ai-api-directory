@@ -1,6 +1,8 @@
 import { isDirectlyComparableOffer, classifyObservationFreshness, selectPrimaryCurrency, sortComparableOffers, sortReferenceOffers, summarizeDirectoryPrices, type ModelOfferSortMode } from "~/domain/directory/model-pricing";
 import { loadPublicDirectory } from "./published-source";
 import type { ModelCatalogItemViewModel, ModelOfferViewModel, ModelComparisonViewModel } from "~/view-models/models";
+import { buildPriceHistory, type PriceHistoryMetric, type PriceHistoryWindow, type RoutePriceHistory } from "~/domain/directory/price-history";
+import { readPublishedObservationPriceHistory } from "~/server/observations/runtime-store";
 
 export async function readModelCatalog(): Promise<{ items: ModelCatalogItemViewModel[]; generatedAt: string }> {
   const { directory } = await loadPublicDirectory();
@@ -55,11 +57,12 @@ export async function readModelCatalog(): Promise<{ items: ModelCatalogItemViewM
   return { items, generatedAt: directory.generatedAt };
 }
 
-export async function readModelComparison(modelKey: string, sortMode: ModelOfferSortMode = "input_asc"): Promise<ModelComparisonViewModel | null> {
-  const { directory } = await loadPublicDirectory();
+export async function readModelComparison(modelKey: string, sortMode: ModelOfferSortMode = "input_asc", window: PriceHistoryWindow = "90d"): Promise<ModelComparisonViewModel | null> {
+  const [{ directory }, history] = await Promise.all([loadPublicDirectory(), readPublishedObservationPriceHistory()]);
   const offers = directory.sites.flatMap((site) => (site.models ?? []).filter((model) => model.modelKey === modelKey).map((model) => ({
     site, model, comparable: isDirectlyComparableOffer(model.price),
     age: model.price ? classifyObservationFreshness(model.price.observedAt, directory.generatedAt) : "fresh" as const,
+    priceHistory: historyFor(history, model, site.slug, window, directory.generatedAt),
   })));
   const allComparable = offers.filter((offer) => offer.comparable);
   const primaryCurrency = selectPrimaryCurrency(allComparable.map((offer) => offer.model.price!.currency));
@@ -97,4 +100,17 @@ export async function readModelComparison(modelKey: string, sortMode: ModelOffer
     capabilities: [...new Set(offers.flatMap(({ model }) => model.capabilities))].sort(),
     generatedAt: directory.generatedAt,
   };
+}
+
+function historyFor(history: readonly RoutePriceHistory[], model: NonNullable<import("~/contracts/public/directory").PublicDirectorySiteDto["models"]>[number], siteSlug: string, window: PriceHistoryWindow, referenceAt: string) {
+  const route = history.find((record) => record.siteSlug === siteSlug && record.modelKey === model.modelKey && record.routeModelId === model.routeModelId);
+  const observations = (route?.series ?? []).flatMap((series) => series.points.map((point) => ({ currency: series.currency, billingUnit: series.billingUnit, isComparableTokenPrice: series.crossSiteComparable, observedAt: point.observedAt, evidenceLevel: point.evidenceLevel, [series.metric]: point.amount })));
+  if (route?.quality === "conflict") return { status: "conflict" as const, points: [], hasTrend: false, currencyChanged: false, unitChanged: false, stale: "fresh" as const };
+  const primary = buildPriceHistory(observations, model.price, window, referenceAt);
+  const relatedMetrics = [...new Set((route?.series ?? []).map(({ metric }) => metric))]
+    .filter((metric) => metric !== primary.metric)
+    .map((metric) => buildPriceHistory(observations, model.price, window, referenceAt, metric as PriceHistoryMetric))
+    .filter(({ points }) => points.length > 0)
+    .map(({ status, metric, points, direction, delta, percentChange }) => ({ status, metric, points, direction, delta, percentChange }));
+  return relatedMetrics.length ? { ...primary, relatedMetrics } : primary;
 }

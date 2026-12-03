@@ -20,6 +20,8 @@ import type {
   ObservationReviewCommand,
 } from "~/domain/observation/review";
 import type { AdminObservationQueueResponse, AdminQueueFilters } from "~/contracts/admin/observation-queue";
+import type { RoutePriceHistory } from "~/domain/directory/price-history";
+import type { PriceHistoryBackfillReport } from "./price-history";
 
 export type ObservationStorage = "local_development" | "postgres";
 export type ObservationReceipt = {
@@ -56,6 +58,9 @@ export type ObservationStore = {
   }) => Promise<AdminObservationQueueResponse>;
   decide: (command: ObservationReviewCommand) => Promise<ObservationReview>;
   readPublishedDirectory: () => Promise<readonly DirectoryProjectionRecord[]>;
+  readPublishedPriceHistory: () => Promise<readonly RoutePriceHistory[]>;
+  backfillPublishedPriceHistory: () => Promise<PriceHistoryBackfillReport>;
+  rollbackPublishedPriceHistoryBackfill: () => Promise<boolean>;
 };
 
 export class ObservationBatchConflictError extends Error {

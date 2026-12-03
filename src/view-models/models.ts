@@ -5,6 +5,7 @@ export type ModelOfferViewModel = {
   model: NonNullable<PublicDirectorySiteDto["models"]>[number];
   comparable: boolean;
   age: "fresh" | "aging" | "outdated";
+  priceHistory?: import("~/domain/directory/price-history").PriceHistoryResult;
 };
 
 export type ModelCatalogItemViewModel = {

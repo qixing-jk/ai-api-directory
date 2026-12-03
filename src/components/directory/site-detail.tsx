@@ -22,6 +22,8 @@ import {
 } from "~/components/ui/card";
 import { getLocaleByCode, type LocaleCode } from "~/i18n/locales";
 import type { SiteDetailViewModel } from "~/view-models/directory";
+import { PriceHistorySummary } from "~/components/pricing/price-history-summary";
+import { priceHistoryTestIds } from "~/components/pricing/test-ids";
 import { BrandMark } from "./brand-mark";
 import { CopyControl } from "./copy-control";
 import { OfflineImport } from "./offline-import";
@@ -106,7 +108,21 @@ function Endpoints({ model }: { model: SiteDetailViewModel }) {
 
 function Models({ model, locale }: { model: SiteDetailViewModel; locale: LocaleCode }) {
   const t = useTranslations("Directory");
+  const historyT = useTranslations("PriceHistory");
+  const historyLabels = {
+    available: historyT("available"), single: historyT("single"), empty: historyT("empty"),
+    unavailable: historyT("unavailable"), conflict: historyT("conflict"),
+    not_chartable: historyT("notChartable"), price_mismatch: historyT("mismatch"),
+    up: historyT("up"), down: historyT("down"), flat: historyT("flat"),
+    newPrice: historyT("newPrice"), free: historyT("free"), aging: historyT("aging"),
+    outdated: historyT("outdated"), records: historyT("records", { count: "{count}" }), table: historyT("table"),
+    date: historyT("date"), amount: historyT("amount"), noConversion: historyT("noConversion"),
+    inputMetric: historyT("inputMetric"), outputMetric: historyT("outputMetric"), requestMetric: historyT("requestMetric"),
+    change: historyT("change"), evidence: historyT("evidence"), rangeSummary: historyT("rangeSummary", { min: "{min}", max: "{max}" }), sampling: historyT("sampling"),
+    evidenceLevels: { claimed: t("modelEvidence.claimed"), listed: t("modelEvidence.listed"), observed: t("modelEvidence.observed"), tested: t("modelEvidence.tested"), manually_confirmed: t("modelEvidence.manuallyConfirmed") },
+  };
   if (model.models.length === 0) return null;
+  const hasHistory = model.models.some((item) => item.priceHistory?.hasTrend);
   const formattingLocale = getLocaleByCode(locale)?.formattingLocale ?? locale;
   const capabilityLabels: Record<string, string> = {
     audio: t("modelCapabilities.audio"),
@@ -144,13 +160,19 @@ function Models({ model, locale }: { model: SiteDetailViewModel; locale: LocaleC
     }).format(value);
   return (
     <section aria-labelledby="models-heading" data-testid={ids.models}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
       <h2
         id="models-heading"
-        className="mb-3 flex items-center gap-2 text-base font-semibold tracking-tight"
+        className="flex items-center gap-2 text-base font-semibold tracking-tight"
       >
         <Cpu className="size-4 text-muted-foreground" aria-hidden="true" />
         {t("modelsTitle")}
       </h2>
+      {hasHistory && <form method="get" data-testid={priceHistoryTestIds.rangeForm} className="flex items-center gap-1 text-xs">
+        <span className="mr-1 text-muted-foreground">{historyT("range")}</span>
+        {(["30d", "90d", "all"] as const).map((range) => <button key={range} type="submit" name="range" value={range} aria-pressed={model.priceHistoryRange === range} className={`rounded px-2 py-1 ${model.priceHistoryRange === range ? "bg-surface-muted font-medium" : "text-muted-foreground hover:text-foreground"}`}>{historyT(range)}</button>)}
+      </form>}
+      </div>
       <ul className="divide-y border-y" aria-label={t("modelsListLabel")}>
         {model.models.map((item) => {
           const price = item.price;
@@ -168,7 +190,7 @@ function Models({ model, locale }: { model: SiteDetailViewModel; locale: LocaleC
               })
             : [];
           return (
-          <li key={`${item.modelKey}:${item.routeModelId}`} className="py-4">
+          <li id={priceHistoryTestIds.modelAnchor(item.modelKey, item.routeModelId)} key={`${item.modelKey}:${item.routeModelId}`} className="py-4">
             <div className="grid min-w-0 gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-baseline">
               <h3 className="min-w-0 wrap-anywhere text-sm font-medium"><AppLink href={{ pathname: "/models/[modelKey]", params: { modelKey: item.modelKey } }} className="hover:text-brand">{item.displayName}</AppLink></h3>
               <AppLink href={{ pathname: "/models/[modelKey]", params: { modelKey: item.modelKey } }} className="text-xs text-muted-foreground hover:text-brand sm:row-span-2 sm:col-start-2">{(item.siteCount ?? 1) > 1 ? t("compareSites", { count: item.siteCount ?? 1 }) : t("viewModelPage")}</AppLink>
@@ -218,6 +240,7 @@ function Models({ model, locale }: { model: SiteDetailViewModel; locale: LocaleC
                 ) : (
                   <p className="mt-3 text-xs text-muted-foreground">{t("pricesUnavailable")}</p>
                 )}
+                {price && <PriceHistorySummary history={item.priceHistory} currency={price.currency} locale={locale} labels={historyLabels} siteName={model.name} modelName={item.displayName} window={historyT(model.priceHistoryRange)} tableId={priceHistoryTestIds.tableAnchor(item.modelKey, item.routeModelId)} />}
                 <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                   {price.billingUnit !== "per_1m_tokens" && (
                     <>
@@ -255,6 +278,7 @@ function Models({ model, locale }: { model: SiteDetailViewModel; locale: LocaleC
           );
         })}
       </ul>
+      {model.models.some((item) => item.price && item.priceHistory?.status === "unavailable") && <p className="mt-3 text-xs text-muted-foreground">{historyT("accumulating")}</p>}
     </section>
   );
 }

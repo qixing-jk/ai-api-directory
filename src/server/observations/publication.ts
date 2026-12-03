@@ -66,6 +66,63 @@ function safePublicUrl(input: string): string {
   return parsed.data;
 }
 
+function matchesSiteOrigin(site: DirectoryProjectionRecord["site"], origin: string) {
+  return [site.homepageUrl, site.consoleUrl, site.apiBaseUrl].some(
+    (url) => new URL(url).origin === origin,
+  );
+}
+
+export function resolvePublishedSiteSlugAliases(
+  entries: readonly ObservationCandidateEntry[],
+  previousRecords: readonly DirectoryProjectionRecord[],
+  publishedRecords: readonly DirectoryProjectionRecord[],
+) {
+  const aliases: Record<string, string> = {};
+  const known = new Map(
+    curatedDirectoryRecords
+      .filter(({ publicationStatus }) => publicationStatus === "published")
+      .map(({ site, sources }) => [site.slug, { site, sources: [...sources] }]),
+  );
+  for (const record of previousRecords) known.set(record.site.slug, record);
+  for (const entry of entries) {
+    if (entry.kind !== "site") continue;
+    const origin = new URL(entry.payload.origin).origin;
+    const prior = known.get(entry.payload.siteKey) ??
+      Array.from(known.values()).find(({ site }) => matchesSiteOrigin(site, origin));
+    const published = publishedRecords.find(({ site }) => site.slug === entry.payload.siteKey) ??
+      publishedRecords.find(({ site }) => matchesSiteOrigin(site, origin));
+    const existing = prior ?? published;
+    if (existing) aliases[entry.payload.siteKey] = existing.site.slug;
+  }
+  return aliases;
+}
+
+export function resolvePublishedBatchSiteSlugAliases(
+  batches: readonly {
+    metadata?: { batchId?: string };
+    entries: readonly ObservationCandidateEntry[];
+    review: { status?: string; publication?: { publishedAt: string } } | null;
+  }[],
+) {
+  let directory = emptyDirectoryProjection;
+  return [...batches]
+    .filter(({ review }) => review?.status === "approved" && review.publication)
+    .sort((left, right) => Date.parse(left.review!.publication!.publishedAt) - Date.parse(right.review!.publication!.publishedAt) ||
+      (left.metadata?.batchId ?? "").localeCompare(right.metadata?.batchId ?? ""))
+    .map((batch) => {
+      const previousRecords = directory.records;
+      const published = rebuildDirectoryProjection(
+        batch.metadata?.batchId ?? "",
+        batch.entries,
+        directory,
+        batch.review!.publication!.publishedAt,
+      );
+      const siteSlugAliases = resolvePublishedSiteSlugAliases(batch.entries, previousRecords, published.records);
+      directory = published;
+      return { ...batch, siteSlugAliases };
+    });
+}
+
 function primaryEndpoint(
   entries: readonly EndpointCandidateWriteInput[],
   kind: PrimaryEndpointKind,
@@ -135,14 +192,14 @@ function projectSite(
 ) {
   const origin = candidate && safePublicUrl(candidate.origin);
   const keyed = catalogue.get(siteKey);
-  const byHomepage =
+  const byOrigin =
     origin &&
     Array.from(catalogue.values()).find(
-      ({ site }) => new URL(site.homepageUrl).origin === origin,
+      ({ site }) => matchesSiteOrigin(site, origin),
     );
-  if (keyed && byHomepage && keyed.site.slug !== byHomepage.site.slug)
+  if (keyed && byOrigin && keyed.site.slug !== byOrigin.site.slug)
     throw new ObservationPublicationError();
-  const existing = keyed || byHomepage || undefined;
+  const existing = keyed || byOrigin || undefined;
   const previous = existing?.site;
   if (!candidate && !previous) throw new ObservationPublicationError();
   if (

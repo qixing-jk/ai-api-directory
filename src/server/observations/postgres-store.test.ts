@@ -22,6 +22,7 @@ function queryPlanNodes(node: QueryPlanNode): QueryPlanNode[] {
   return [node, ...(node.Plans ?? []).flatMap(queryPlanNodes)];
 }
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const client of clients.splice(0)) await client.close();
 });
 
@@ -414,6 +415,90 @@ describe("Postgres observation persistence", () => {
       ({ site }) => site.slug === "openai",
     );
     expect(afterRejection?.site.models?.[0].price?.inputPer1M).toBe(0.15);
+  }, 30000);
+
+  it("publishes and backfills alias price history under the canonical slug after a homepage move", async () => {
+    const client = new PGlite();
+    clients.push(client);
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: "drizzle" });
+    const store = createPostgresObservationStore(db);
+    const siteKey = "openai-rebrand";
+    const batch = structuredClone(developmentObservationBatch);
+    batch.batchId = "27777777-7777-4777-8777-777777777779";
+    batch.observations = batch.observations.flatMap((entry): typeof batch.observations => {
+      if (entry.kind === "site") return [{ ...entry, siteKey, origin: "https://openai.com", displayName: "OpenAI", siteType: "model_provider" }];
+      if (entry.kind === "endpoint") return [{ ...entry, siteKey, endpointKey: "openai-homepage", endpointKind: "homepage", origin: "https://new.openai.com" }];
+      if (entry.kind === "model") return [{ ...entry, canonicalModelKey: "gpt-4-1-mini", displayName: "GPT-4.1 mini", family: "GPT-4.1", creator: "OpenAI", routeModelId: "gpt-4.1-mini", aliases: ["gpt-4.1-mini"], source: "official documentation" }];
+      if (entry.kind === "model_route") return [{ ...entry, siteKey, endpointKey: "openai-homepage", canonicalModelKey: "gpt-4-1-mini", routeModelId: "gpt-4.1-mini", upstreamClaim: undefined }];
+      if (entry.kind === "price") return [{ ...entry, siteKey, routeModelId: "gpt-4.1-mini", source: "official pricing" }];
+      return [];
+    });
+    await store.appendBatch(batch);
+    await store.decide({ batchId: batch.batchId, decision: "approve", reason: "Verified model and price", reviewer: "test-reviewer", decidedAt: "2026-12-02T00:00:00.000Z", publish: true });
+
+    expect(await store.readPublishedDirectory()).toMatchObject([{
+      site: { slug: "openai", homepageUrl: "https://new.openai.com", models: [{ price: { inputPer1M: 0.15 } }] },
+    }]);
+    const live = await store.readPublishedPriceHistory();
+    expect(live).toMatchObject([{ siteSlug: "openai", modelKey: "gpt-4-1-mini", routeModelId: "gpt-4.1-mini" }]);
+
+    await client.exec("DELETE FROM published_projection_records WHERE projection_key = 'price-history:observations'");
+    expect(await store.readPublishedPriceHistory()).toEqual([]);
+    const backfill = await store.backfillPublishedPriceHistory();
+    expect(backfill).toMatchObject({ approvedBatches: 1, newlyAddedPoints: 2, routes: 1, currentPriceMismatches: 0 });
+    expect(await store.readPublishedPriceHistory()).toEqual(live);
+    const retry = await store.backfillPublishedPriceHistory();
+    expect(retry).toMatchObject({ newlyAddedPoints: 0, version: backfill.version });
+
+    expect(await store.rollbackPublishedPriceHistoryBackfill()).toBe(true);
+    expect(await store.readPublishedPriceHistory()).toEqual([]);
+    expect(await store.rollbackPublishedPriceHistoryBackfill()).toBe(false);
+    expect((await store.readPublishedDirectory()).find(({ site }) => site.slug === "openai")?.site.models?.[0]?.price).toBeDefined();
+  }, 30000);
+
+  it("locks the history projection before reading rollback batches after publication", async () => {
+    const client = new PGlite();
+    clients.push(client);
+    const loggedQueries: string[] = [];
+    const db = drizzle(client, { logger: { logQuery(query) { loggedQueries.push(query); } } });
+    await migrate(db, { migrationsFolder: "drizzle" });
+    const store = createPostgresObservationStore(db);
+    const firstBatch = structuredClone(developmentObservationBatch);
+    firstBatch.batchId = "37777777-7777-4777-8777-777777777771";
+    firstBatch.observations = firstBatch.observations
+      .filter((entry) => ["model", "model_route", "price"].includes(entry.kind))
+      .map((entry) => {
+        if (entry.kind === "model") return { ...entry, canonicalModelKey: "gpt-4-1-mini", displayName: "GPT-4.1 mini", family: "GPT-4.1", creator: "OpenAI", routeModelId: "gpt-4.1-mini", aliases: ["gpt-4.1-mini"], source: "official documentation" };
+        if (entry.kind === "model_route") return { ...entry, siteKey: "openai", endpointKey: "openai-api", canonicalModelKey: "gpt-4-1-mini", routeModelId: "gpt-4.1-mini", upstreamClaim: undefined };
+        return { ...entry, siteKey: "openai", routeModelId: "gpt-4.1-mini", inputPer1M: 0.44, observedAt: "2026-12-01T00:00:00.000Z", source: "official pricing" };
+      });
+    await store.appendBatch(firstBatch);
+    await store.decide({ batchId: firstBatch.batchId, decision: "approve", reason: "Verified price", reviewer: "test-reviewer", decidedAt: "2026-12-01T00:00:00.000Z", publish: true });
+    await client.exec("DELETE FROM published_projection_records WHERE projection_key = 'price-history:observations'");
+    await store.backfillPublishedPriceHistory();
+
+    const secondBatch = structuredClone(firstBatch);
+    secondBatch.batchId = "37777777-7777-4777-8777-777777777772";
+    secondBatch.observations = secondBatch.observations.map((entry) => entry.kind === "price"
+      ? { ...entry, inputPer1M: 0.5, observedAt: "2026-12-02T00:00:00.000Z" }
+      : entry);
+    await store.appendBatch(secondBatch);
+    const publication = store.decide({ batchId: secondBatch.batchId, decision: "approve", reason: "Verified updated price", reviewer: "test-reviewer", decidedAt: "2026-12-02T00:00:00.000Z", publish: true });
+    await publication;
+    expect((await store.readPublishedPriceHistory()).flatMap(({ series }) => series.flatMap(({ points }) => points.map(({ amount }) => amount)))).toContain(0.5);
+
+    loggedQueries.length = 0;
+    await store.rollbackPublishedPriceHistoryBackfill();
+    const historyLockIndex = loggedQueries.findIndex((query) => query.includes('"published_projection_records"') && /FOR UPDATE/i.test(query));
+    const batchReadIndex = loggedQueries.findIndex((query) => query.includes('"observation_batches"') && query.trimStart().startsWith("select"));
+    expect(historyLockIndex).toBeGreaterThanOrEqual(0);
+    expect(batchReadIndex).toBeGreaterThan(historyLockIndex);
+
+    const history = await store.readPublishedPriceHistory();
+    expect(history.flatMap(({ series }) => series.flatMap(({ points }) => points.map(({ amount }) => amount)))).toContain(0.5);
+    expect((await store.readPublishedDirectory()).find(({ site }) => site.slug === "openai")?.site.models?.[0]?.price?.inputPer1M).toBe(0.5);
+    expect(await store.rollbackPublishedPriceHistoryBackfill()).toBe(false);
   }, 30000);
 
   it("rolls the whole batch back when any candidate write fails", async () => {

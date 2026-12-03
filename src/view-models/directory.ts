@@ -27,11 +27,12 @@ export type DirectoryViewModel = {
 };
 
 export type SiteDetailViewModel = DirectorySiteViewModel & {
+  priceHistoryRange: import("~/domain/directory/price-history").PriceHistoryWindow;
   protocol?: "openai" | "openai_compatible" | "anthropic_messages";
   allApiHub: PublicDirectorySiteDto["allApiHub"];
   endpoints: { kind: "homepage" | "console" | "api"; url: string }[];
   sources: string[];
   importJson: string;
   importSite: PublicDirectorySiteDto;
-  models: (NonNullable<PublicDirectorySiteDto["models"]>[number] & { siteCount?: number })[];
+  models: (NonNullable<PublicDirectorySiteDto["models"]>[number] & { siteCount?: number; priceHistory?: import("~/domain/directory/price-history").PriceHistoryResult })[];
 };

@@ -19,6 +19,15 @@ export async function readPublishedObservationDirectory() {
   return observationStore().readPublishedDirectory();
 }
 
+export async function readPublishedObservationPriceHistory() {
+  if (
+    !process.env.DATABASE_URL &&
+    process.env.NODE_ENV === "production" &&
+    (process.env.OBSERVATION_STORE ?? "auto") === "auto"
+  ) return [];
+  return observationStore().readPublishedPriceHistory();
+}
+
 export function observationStore(): ObservationStore {
   const mode = process.env.OBSERVATION_STORE ?? "auto";
   const databaseUrl = process.env.DATABASE_URL;
@@ -50,4 +59,12 @@ export function observationStore(): ObservationStore {
     localStore = { directory, store: createLocalObservationStore(directory) };
   }
   return localStore.store;
+}
+
+export async function backfillPublishedPriceHistory() {
+  return observationStore().backfillPublishedPriceHistory();
+}
+
+export async function rollbackPublishedPriceHistoryBackfill() {
+  return observationStore().rollbackPublishedPriceHistoryBackfill();
 }

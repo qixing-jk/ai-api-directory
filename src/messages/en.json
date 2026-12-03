@@ -210,6 +210,39 @@
       "together-ai": "Together AI's hosted model inference API with OpenAI client compatibility."
     }
   },
+  "PriceHistory": {
+    "available": "Price trend",
+    "single": "One published observation",
+    "empty": "No observations in this period",
+    "unavailable": "Price history is unavailable",
+    "conflict": "Conflicting observations, trend hidden",
+    "notChartable": "This billing price has no monetary trend",
+    "mismatch": "History and current price differ, trend hidden",
+    "up": "Up",
+    "down": "Down",
+    "flat": "Unchanged",
+    "newPrice": "Started charging",
+    "free": "Now free",
+    "aging": "Latest observation is over 30 days old",
+    "outdated": "Latest observation is over 90 days old",
+    "records": "{count} observations",
+    "table": "View observations",
+    "date": "Observed",
+    "amount": "Amount",
+    "noConversion": "Currency or billing unit changed. No conversion applied.",
+    "range": "History window",
+    "30d": "30 days",
+    "90d": "90 days",
+    "all": "All",
+    "accumulating": "Published price history is accumulating."
+    ,"inputMetric": "Input price"
+    ,"outputMetric": "Output price"
+    ,"requestMetric": "Request price"
+    ,"change": "Change"
+    ,"evidence": "Evidence"
+    ,"rangeSummary": "Range {min}–{max}"
+    ,"sampling": "Sampled observations"
+  },
   "Common": {
     "close": "Close"
   },

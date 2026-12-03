@@ -210,6 +210,39 @@
       "together-ai": "Together AI 的托管模型推理服务，支持 OpenAI 客户端兼容接口。"
     }
   },
+  "PriceHistory": {
+    "available": "价格趋势",
+    "single": "仅有一条已发布观测",
+    "empty": "此区间内没有观测",
+    "unavailable": "价格历史暂不可用",
+    "conflict": "观测存在冲突，暂不显示趋势",
+    "notChartable": "此计费价格不绘制金额趋势",
+    "mismatch": "历史与当前价格不一致，暂不显示趋势",
+    "up": "上涨",
+    "down": "下降",
+    "flat": "持平",
+    "newPrice": "开始收费",
+    "free": "降至免费",
+    "aging": "最近观测超过 30 天",
+    "outdated": "最近观测超过 90 天",
+    "records": "{count} 次观测",
+    "table": "查看观测数据",
+    "date": "观测时间",
+    "amount": "金额",
+    "noConversion": "币种或计费单位已变更，未进行换算。",
+    "range": "历史区间",
+    "30d": "30 天",
+    "90d": "90 天",
+    "all": "全部",
+    "accumulating": "已发布价格历史正在积累。"
+    ,"inputMetric": "输入价格"
+    ,"outputMetric": "输出价格"
+    ,"requestMetric": "请求价格"
+    ,"change": "变化"
+    ,"evidence": "证据"
+    ,"rangeSummary": "区间 {min}–{max}"
+    ,"sampling": "观测数据已抽样"
+  },
   "Common": {
     "close": "关闭"
   },
