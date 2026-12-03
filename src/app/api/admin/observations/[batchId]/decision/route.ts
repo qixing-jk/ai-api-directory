@@ -1,9 +1,4 @@
 import { z } from "zod";
-import {
-  ObservationBatchNotFoundError,
-  ObservationPublicationError,
-  ObservationReviewConflictError,
-} from "~/domain/observation/review";
 import { authenticateAdmin } from "~/server/admin/auth";
 import { adminJson } from "~/server/admin/http";
 import {
@@ -11,6 +6,7 @@ import {
   readObservationBody,
 } from "~/server/observations/request";
 import { observationStore } from "~/server/observations/runtime-store";
+import { observationDecisionFailure } from "~/server/observations/review";
 
 const decisionSchema = z.discriminatedUnion("decision", [
   z.strictObject({
@@ -61,12 +57,7 @@ export async function POST(
     });
     return adminJson({ batchId, status: review.status, review });
   } catch (error) {
-    if (error instanceof ObservationBatchNotFoundError)
-      return adminJson({ error: "observation_batch_not_found" }, 404);
-    if (error instanceof ObservationReviewConflictError)
-      return adminJson({ error: "observation_review_conflict" }, 409);
-    if (error instanceof ObservationPublicationError)
-      return adminJson({ error: "observation_publication_not_allowed" }, 422);
-    return adminJson({ error: "observation_review_unavailable" }, 503);
+    const failure = observationDecisionFailure(error);
+    return adminJson({ error: failure.error }, failure.statusCode);
   }
 }

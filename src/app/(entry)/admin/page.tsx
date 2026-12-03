@@ -1,266 +1,466 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, Eye, EyeOff, KeyRound, LoaderCircle, LogOut, RefreshCw, ShieldAlert } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, CircleAlert, LogOut, RefreshCw } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { AdminAuthGate, ReauthDialog } from "~/components/admin/admin-auth";
+import { BatchCard } from "~/components/admin/batch-card";
+import { BatchDialog, type RejectDraft } from "~/components/admin/batch-dialogs";
+import { BatchReceipt, type ReceiptGroups } from "~/components/admin/batch-receipt";
+import { BatchDecisionDock, BatchSelectionHeader } from "~/components/admin/batch-selection";
+import { QueueFilterBar } from "~/components/admin/queue-filter-bar";
+import { QueuePagination } from "~/components/admin/queue-pagination";
+import { SingleRejectDialog } from "~/components/admin/single-reject-dialog";
 import { adminTestIds as ids } from "~/components/admin/test-ids";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "~/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
-import { CopyControl } from "~/components/directory/copy-control";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "~/components/ui/dialog";
+import { adminReviewStatuses, maxAdminBatchSize, readAdminQueueFilters, type AdminObservationBatch, type AdminQueueFilters } from "~/contracts/admin/observation-queue";
+import { outcomeGroup, submitBatchChunk, type BatchDecision, type BatchJob, type BatchOutcome } from "./batch-client";
+import { authExpired, authHeaders, fetchQueue, filtersFromLocation, observationsPath, updateQueueLocation } from "./queue-client";
+import { useAdminQueue } from "./use-admin-queue";
 
-type ReviewStatus = "pending" | "approved" | "rejected";
-type Entry = { kind: string; payload: Record<string, unknown> };
-type Batch = {
-  batchId: string; source: string; generatedAt: string; status: ReviewStatus;
-  entries: Entry[]; summary: { riskReviewItems: number }; zeroSecretCheck: boolean;
-  review: { reviewedAt: string; reason: string } | null;
-};
-type Queue = { batches: Batch[]; stats: { batches: Record<ReviewStatus, number> } };
+const tabIds = { pending: ids.tabPending, approved: ids.tabApproved, rejected: ids.tabRejected };
+const initialDraft: RejectDraft = { mode: "shared", shared: "", perItem: {} };
+const chunkSize = 10;
 
 export default function AdminPage() {
   const t = useTranslations("Admin");
-  const locale = useLocale();
-  const dateLocale = locale === "zh-cn" ? "zh-CN" : "en-US";
-  const [token, setToken] = useState("");
-  const [showToken, setShowToken] = useState(false);
-  const [savedToken, setSavedToken] = useState("");
-  const [configured, setConfigured] = useState<boolean | null>(null);
-  const [authenticated, setAuthenticated] = useState(false);
-  const [queue, setQueue] = useState<Queue | null>(null);
-  const [status, setStatus] = useState<ReviewStatus>("pending");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [noticeKind, setNoticeKind] = useState<"success" | "conflict">("success");
-  const [rejecting, setRejecting] = useState<Batch | null>(null);
-  const [reason, setReason] = useState("");
-  const [reasonError, setReasonError] = useState(false);
-  const [busyBatch, setBusyBatch] = useState("");
-  const [checking, setChecking] = useState(false);
+  const admin = useAdminQueue();
+  const { filters, queue, selected, loading, only, reauth, issue } = admin;
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [scope, setScope] = useState<{ batches: AdminObservationBatch[]; total: number } | null>(null);
+  const [scopeLoading, setScopeLoading] = useState(false);
+  const [draft, setDraft] = useState(initialDraft);
+  const [approveReason, setApproveReason] = useState(() => t("queue.zeroSecretReason"));
+  const [decision, setDecision] = useState<BatchDecision | null>(null);
+  const [dialogTargets, setDialogTargets] = useState<AdminObservationBatch[]>([]);
+  const [job, setJob] = useState<BatchJob | null>(null);
+  const [stopping, setStopping] = useState(false);
+  const [receipt, setReceipt] = useState<{ decision: BatchDecision; results: BatchOutcome[] } | null>(null);
+  const [single, setSingle] = useState<AdminObservationBatch | null>(null);
+  const [singleReason, setSingleReason] = useState("");
+  const [blockedIds, setBlockedIds] = useState<Set<string>>(() => new Set());
+  const [busySingle, setBusySingle] = useState("");
+  const [singleError, setSingleError] = useState("");
+  const [notice, setNotice] = useState<{ text: string; success: boolean } | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const trigger = useRef<HTMLElement>(null);
+  const active = useRef(false);
+  const stop = useRef(false);
+  const rows = queue?.batches ?? [];
+  const total = queue?.stats.filteredTotal ?? 0;
+  const selectedIds = new Set(selected.map(({ batchId }) => batchId));
+  const rowIds = new Set(rows.map(({ batchId }) => batchId));
+  const pageSelected = selected.filter(({ batchId }) => rowIds.has(batchId)).length;
+  const pending = filters.status === "pending";
+  const locked = Boolean(job || busySingle || scopeLoading || reauth);
+  const disabled = locked || loading || admin.stale;
+  const groups: ReceiptGroups = { completed: [], conflict: [], blocked: [], temporary: [] };
+  for (const result of receipt?.results ?? []) groups[outcomeGroup(result)].push({ batch: result.item.batch, code: result.code });
+  const publishable = selected.filter(({ batchId, zeroSecretCheck }) => zeroSecretCheck && !blockedIds.has(batchId)).length;
+  const secretBlocked = selected.filter(({ zeroSecretCheck }) => !zeroSecretCheck).length;
+  const failures = [...groups.blocked, ...groups.temporary];
+  const inline = new Map<string, "blocked" | "temporary">([
+    ...groups.temporary.map(({ batch }) => [batch.batchId, "temporary"] as const),
+    ...Array.from(blockedIds, (id) => [id, "blocked"] as const),
+  ]);
 
-  const loadQueue = useCallback(async (accessToken: string, authAttempt = false) => {
-    try {
-    const response = await fetch("/api/admin/observations", {
-      headers: { Authorization: `Bearer ${accessToken}` },
-      cache: "no-store",
-    });
-    if (response.status === 401 || response.status === 403) {
-      localStorage.removeItem("admin-review-token");
-      setSavedToken("");
-      setAuthenticated(false);
-      setQueue(null);
-      setError(t(authAttempt ? "auth.invalidToken" : "auth.sessionExpired"));
-      return false;
-    }
-    if (!response.ok) {
-      setError(t("auth.networkError"));
-      return false;
-    }
-    setQueue((await response.json()) as Queue);
-    setAuthenticated(true);
-    setSavedToken(accessToken);
-    setError("");
-    return true;
-    } catch {
-      setError(t("auth.networkError"));
-      return false;
-    }
-  }, [t]);
+  function navigate(patch: Partial<AdminQueueFilters>, replace = false) {
+    const current = admin.filtersRef.current;
+    const next = { ...current, page: 1, ...patch };
+    const changed = Object.entries(next).some(([key, value]) => String(value) !== String(current[key as keyof AdminQueueFilters]));
+    if (!changed) return;
+    dismissConfirmations();
+    if (Object.keys(patch).some((key) => key !== "page" && key !== "pageSize")) setExpanded(false);
+    setAnchor(null);
+    void admin.navigate(next, replace);
+  }
 
-  const checkStatus = useCallback(async () => {
-    setChecking(true);
-    setError("");
-    try {
-      const response = await fetch("/api/admin/status", { cache: "no-store" });
-      if (!response.ok) throw new Error("status_unavailable");
-      setConfigured((await response.json()).configured === true);
-    } catch {
-      setError(t("auth.networkError"));
-    } finally {
-      setChecking(false);
+  function dismissConfirmations() {
+    setScope(null);
+    setDecision(null);
+    setApproveReason(t("queue.zeroSecretReason"));
+    setSingle(null);
+  }
+
+  const historyChanged = useEffectEvent(() => {
+    if (locked) {
+      updateQueueLocation(admin.filtersRef.current, true);
+      return;
     }
-  }, [t]);
+    const next = filtersFromLocation();
+    dismissConfirmations();
+    const current = admin.filtersRef.current;
+    if (Object.entries(next).some(([key, value]) => key !== "page" && key !== "pageSize" &&
+      String(value) !== String(current[key as keyof AdminQueueFilters]))) setExpanded(false);
+    setAnchor(null);
+    void admin.navigate(next, true);
+  });
 
   useEffect(() => {
-    void fetch("/api/admin/status", { cache: "no-store" })
-      .then(async (response) => {
-        const result = await response.json();
-        setConfigured(result.configured === true);
-        const existing = localStorage.getItem("admin-review-token");
-        if (!existing) return;
-        const queueResponse = await fetch("/api/admin/observations", {
-          headers: { Authorization: `Bearer ${existing}` },
-          cache: "no-store",
-        });
-        if (queueResponse.status === 401 || queueResponse.status === 403) {
-          localStorage.removeItem("admin-review-token");
-          setError(t("auth.sessionExpired"));
-        } else if (queueResponse.ok) {
-          setQueue((await queueResponse.json()) as Queue);
-          setAuthenticated(true);
-          setSavedToken(existing);
-        } else setError(t("auth.networkError"));
-      })
-      .catch(() => { setConfigured(true); setError(t("auth.networkError")); });
-  }, [t]);
+    const listener = () => historyChanged();
+    window.addEventListener("popstate", listener);
+    return () => window.removeEventListener("popstate", listener);
+  }, []);
 
-  async function login(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!token.trim()) return;
-    setLoading(true);
-    setError("");
+  function clearFilters() {
+    const { kind, source, range, risk, q, sort } = readAdminQueueFilters(new URLSearchParams());
+    navigate({ kind, source, range, risk, q, sort });
+  }
+
+  function changeSelection(batchIds: string[], checked: boolean) {
+    const range = new Set(batchIds);
+    const next = checked ? [
+      ...selected, ...rows.filter(({ batchId }) => range.has(batchId) && !selectedIds.has(batchId)),
+    ].slice(0, maxAdminBatchSize) : selected.filter(({ batchId }) => !range.has(batchId));
+    setExpanded(false);
+    admin.changeSelection(next);
+  }
+
+  function toggleRow(batchId: string, range: boolean) {
+    const start = anchor && range ? rows.findIndex((row) => row.batchId === anchor) : -1;
+    const end = rows.findIndex((row) => row.batchId === batchId);
+    const targets = start >= 0 ? rows.slice(Math.min(start, end), Math.max(start, end) + 1) : [rows[end]];
+    changeSelection(targets.map((row) => row.batchId), !selectedIds.has(batchId));
+    setAnchor(batchId);
+  }
+
+  async function previewScope() {
+    setScopeLoading(true);
     try {
-      const success = await loadQueue(token.trim(), true);
-      if (success) setToken("");
+      const result = await fetchQueue(admin.token.current, { ...filters, page: 1, pageSize: maxAdminBatchSize }, [], only);
+      if (!result) { admin.expire(); return; }
+      setScope({ batches: result.batches, total: result.stats.filteredTotal });
     } catch {
-      setError(t("auth.networkError"));
+      admin.setIssue("load");
     } finally {
-      setLoading(false);
+      setScopeLoading(false);
     }
   }
 
-  async function decide(batch: Batch, decision: "approve" | "reject", note: string) {
-    setBusyBatch(batch.batchId);
-    setError("");
-    setNotice("");
-    try {
-    const response = await fetch(`/api/admin/observations/${batch.batchId}/decision`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${savedToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ decision, reason: note, ...(decision === "approve" ? { publish: true } : { publish: false }) }),
-    });
-    if (response.status === 401 || response.status === 403) {
-      await loadQueue(savedToken);
-    } else if (response.status === 409) {
-      setNotice(t("queue.conflictNotice"));
-      setNoticeKind("conflict");
-      setRejecting(null);
-      setReason("");
-      await loadQueue(savedToken);
-    } else if (!response.ok) {
-      setError(t("queue.actionFailed"));
-    } else {
-      setNotice(t(decision === "approve" ? "queue.approveSuccess" : "queue.rejectSuccess", { domain: domainOf(batch) }));
-      setNoticeKind("success");
-      setQueue((current) => {
-        if (!current) return current;
-        const nextCounts = { ...current.stats.batches };
-        nextCounts.pending = Math.max(0, nextCounts.pending - 1);
-        nextCounts[decision === "approve" ? "approved" : "rejected"] += 1;
-        const updatedBatch = {
-          ...batch,
-          status: decision === "approve" ? "approved" : "rejected" as ReviewStatus,
-          review: { reviewedAt: new Date().toISOString(), reason: note },
-        };
-        return {
-          batches: current.batches.map((candidate) => candidate.batchId === batch.batchId ? updatedBatch : candidate),
-          stats: { ...current.stats, batches: nextCounts },
-        };
+  function clearSelection() {
+    admin.changeSelection([]);
+    setAnchor(null);
+    setExpanded(false);
+    if (only.length) void admin.showOnly([]);
+  }
+
+  function openBatch(action: BatchDecision, targets = selected) {
+    if (!targets.length) {
+      setAnnouncement(t("selection.noneSelectedPrompt"));
+      return;
+    }
+    trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setDialogTargets(action === "approve" ? targets.filter(({ batchId }) => !blockedIds.has(batchId)) : targets);
+    setDecision(action);
+  }
+
+  function finishBatch(next: BatchJob, refreshQueue = true) {
+    const results: BatchOutcome[] = [...next.results, ...next.pending.map((item) => ({ item, code: "cancelled" as const }))];
+    const finished = new Set(results.filter((result) => ["completed", "conflict"].includes(outcomeGroup(result))).map(({ item }) => item.batch.batchId));
+    const remaining = new Map(admin.selectedRef.current.filter(({ batchId }) => !finished.has(batchId)).map((batch) => [batch.batchId, batch]));
+    for (const result of results) {
+      if (outcomeGroup(result) === "temporary") remaining.set(result.item.batch.batchId, result.item.batch);
+    }
+    admin.changeSelection([...remaining.values()].slice(0, maxAdminBatchSize));
+
+    if (next.decision === "reject") {
+      setDraft((prior) => {
+        const perItem = Object.fromEntries(Object.entries(prior.perItem).filter(([id]) => !finished.has(id)));
+        for (const { item } of results.filter((result) => outcomeGroup(result) === "temporary")) perItem[item.batch.batchId] = item.reason;
+        return !remaining.size ? initialDraft : { ...prior, perItem };
       });
-      setRejecting(null);
-      setReason("");
-      await loadQueue(savedToken);
     }
-    } catch {
-      setError(t("queue.actionFailed"));
+    setJob(null);
+    if (refreshQueue) setApproveReason(t("queue.zeroSecretReason"));
+    setDecision(null);
+    setStopping(false);
+    setReceipt(results.length ? { decision: next.decision, results } : null);
+    const succeeded = results.filter(({ code }) => code === 200).length;
+    setAnnouncement(t("receipt.announce", { succeeded, total: results.length }));
+    if (refreshQueue && !results.some(({ code }) => code === "unknown")) {
+      void admin.load(admin.filtersRef.current);
+    }
+    requestAnimationFrame(() => {
+      if (!document.activeElement || document.activeElement === document.body) {
+        document.getElementById("admin-review-title")?.focus();
+      }
+    });
+  }
+
+  async function runBatch(next: BatchJob, token: string) {
+    if (active.current) return;
+    active.current = true;
+    stop.current = false;
+    setJob(next);
+    setDecision(next.decision);
+    setStopping(false);
+    const total = next.pending.length + next.results.length;
+    let lastQuarter = Math.floor(4 * next.results.length / total);
+    setAnnouncement(t("batch.progress", { done: next.results.length, total }));
+    try {
+      while (next.pending.length && !stop.current) {
+        const chunk = next.pending.slice(0, chunkSize);
+        let results: BatchOutcome[] | null;
+        try {
+          results = await submitBatchChunk(next.decision, chunk, token);
+        } catch {
+          finishBatch({ ...next, results: [...next.results, ...chunk.map((item): BatchOutcome => ({ item, code: "unknown" }))], pending: next.pending.slice(chunk.length) });
+          return;
+        }
+        if (!results) {
+          if (stop.current) {
+            admin.expire();
+            finishBatch(next);
+            return;
+          }
+          admin.expire();
+          return;
+        }
+        admin.removeResolved(results.filter(({ code }) => code === 200).map(({ item }) => item.batch.batchId),
+          next.decision === "approve" ? "approved" : "rejected");
+        setBlockedIds((previous) => {
+          const blocked = new Set(previous);
+          for (const { code, item } of results) {
+            if (code === 422) blocked.add(item.batch.batchId);
+            if (code === 200 || code === 409 || code === 404) blocked.delete(item.batch.batchId);
+          }
+          return blocked;
+        });
+        next = { ...next, results: [...next.results, ...results], pending: next.pending.slice(chunk.length) };
+        setJob(next);
+        const quarter = Math.floor(4 * next.results.length / total);
+        if (quarter > lastQuarter && next.pending.length) {
+          setAnnouncement(t("batch.progress", { done: next.results.length, total }));
+          lastQuarter = quarter;
+        }
+      }
+      finishBatch(next);
     } finally {
-      setBusyBatch("");
+      active.current = false;
     }
   }
 
-  function logout() {
-    localStorage.removeItem("admin-review-token");
-    setAuthenticated(false);
-    setSavedToken("");
-    setQueue(null);
-    setError("");
+  async function verifyAndContinue(token: string) {
+    if (await admin.authenticate(token) && job) void runBatch(job, token);
   }
 
-  const batches = useMemo(() => queue?.batches.filter((batch) => batch.status === status) ?? [], [queue, status]);
-  if (configured === null) return <div className="mx-auto mt-12 max-w-md animate-pulse rounded-xl border bg-surface p-8" aria-label={t("queue.loading")} />;
+  function signOut(preserve: boolean) {
+    if (preserve && job) finishBatch({ ...job, pending: [] }, false);
+    admin.signOut(preserve);
+    if (preserve) return;
+    setDecision(null);
+    setSingle(null);
+    setDraft(initialDraft);
+    setApproveReason(t("queue.zeroSecretReason"));
+    setReceipt(null);
+    setBlockedIds(new Set());
+    setNotice(null);
+    setExpanded(false);
+    setAnchor(null);
+  }
 
-  if (!configured || !authenticated) return (
-    <section className="mx-auto mt-2 max-w-md rounded-xl border bg-surface p-7 shadow-sm sm:p-8">
-      <div className="mb-5 flex size-11 items-center justify-center rounded-lg bg-surface-muted text-foreground"><KeyRound aria-hidden="true" /></div>
-      <h1 className="text-xl font-semibold tracking-tight">{t("auth.title")}</h1>
-      {configured && <p className="mt-2 text-sm leading-6 text-muted-foreground">{t("auth.subtitle")}</p>}
-      {!configured && error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
-      {!configured ? <div data-testid={ids.unconfiguredBanner} className="mt-6 rounded-lg border border-warning/30 bg-warning/8 p-4">
-        <h2 className="text-sm font-medium">{t("auth.serverUnconfiguredTitle")}</h2>
-        <p className="mt-1 text-sm leading-5 text-muted-foreground">{t("auth.serverUnconfiguredDesc")}</p>
-        <Button className="mt-4" variant="outline" disabled={checking} onClick={() => void checkStatus()}>{checking ? <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}{checking ? t("auth.checking") : t("auth.recheck")}</Button>
-      </div> : <form data-testid={ids.authForm} className="mt-6 space-y-4" onSubmit={login}>
-        <label className="block space-y-2 text-sm font-medium" htmlFor={ids.tokenInput}>{t("auth.tokenLabel")}
-          <div className="relative"><Input id={ids.tokenInput} data-testid={ids.tokenInput} type={showToken ? "text" : "password"} autoComplete="current-password" placeholder={t("auth.tokenPlaceholder")} value={token} onChange={(event) => setToken(event.target.value)} aria-invalid={Boolean(error)} disabled={loading} className="pr-10" /><button type="button" aria-label={t(showToken ? "auth.hideToken" : "auth.showToken")} className="absolute inset-y-0 right-2 flex items-center text-muted-foreground hover:text-foreground" onClick={() => setShowToken((visible) => !visible)}>{showToken ? <EyeOff size={16} /> : <Eye size={16} />}</button></div>
-        </label>
-        {error && <p data-testid={ids.authError} role="alert" className="text-sm text-danger">{error}</p>}
-        <Button data-testid={ids.authSubmit} className="w-full" disabled={loading || !token.trim()}>{loading && <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />}{loading ? t("auth.submitting") : t("auth.submit")}</Button>
-      </form>}
-    </section>
-  );
+  async function decideOne(batch: AdminObservationBatch, action: BatchDecision, reason: string) {
+    if (busySingle || job) return;
+    setBusySingle(batch.batchId);
+    setSingleError("");
+    setNotice(null);
+    try {
+      const response = await fetch(`${observationsPath}/${batch.batchId}/decision`, {
+        method: "POST",
+        headers: { ...authHeaders(admin.token.current), "Content-Type": "application/json" },
+        body: JSON.stringify({ decision: action, reason, publish: action === "approve" }),
+      });
+      if (authExpired(response)) { admin.expire(); return; }
+      if (response.status === 422 && action === "approve") {
+        setBlockedIds((prior) => new Set(prior).add(batch.batchId));
+        return;
+      }
+      if (!response.ok && response.status !== 409) throw new Error("observation_decision_unavailable");
+      if (response.status === 409) setNotice({ success: false, text: t("queue.conflictNotice") });
+      else {
+        admin.removeResolved([batch.batchId], action === "approve" ? "approved" : "rejected");
+        setNotice({ success: true, text: t(action === "approve" ? "queue.approveSuccess" : "queue.rejectSuccess", {
+          domain: batch.display.domain ?? t("queue.unknownDomain"),
+        }) });
+      }
+      setSingle(null);
+      admin.changeSelection(admin.selectedRef.current.filter(({ batchId }) => batchId !== batch.batchId));
+      await admin.load(admin.filtersRef.current);
+    } catch {
+      setSingleError(t("queue.actionFailed"));
+    } finally {
+      setBusySingle("");
+    }
+  }
 
-  return <section className="space-y-7">
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div><h1 className="text-3xl font-semibold tracking-tight">{t("queue.title")}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{t("queue.subtitle")}</p></div>
-      <div className="flex items-center gap-2"><Badge variant="secondary"><CheckCircle2 className="mr-1 size-3.5" />{t("auth.verified")}</Badge><Button variant="ghost" onClick={logout}><LogOut aria-hidden="true" />{t("auth.logout")}</Button></div>
+  const issueMessage = issue ? t({
+    invalid: "auth.invalidToken", expired: "auth.sessionExpired", network: "auth.networkError", load: "filters.loadError",
+  }[issue]) : "";
+
+  if (!admin.configured || !admin.authenticated) return <AdminAuthGate
+    configured={admin.configured} checking={admin.checking} loading={admin.authenticating} error={issueMessage}
+    onCheck={() => void admin.check()} onSubmit={(token) => void admin.authenticate(token)} />;
+
+  const shownFrom = total && queue ? (queue.pagination.page - 1) * queue.pagination.pageSize + 1 : 0;
+  const shownTo = shownFrom ? shownFrom + rows.length - 1 : 0;
+  const failureIds = failures.map(({ batch }) => batch.batchId);
+  const viewingFailures = failureIds.length > 0 && only.length === failureIds.length && only.every((id) => failureIds.includes(id));
+  const viewingSelected = only.length > 0 && only.length === selected.length && only.every((id) => selectedIds.has(id));
+  async function refresh() {
+    const outstanding = receipt?.results.filter((result) => outcomeGroup(result) === "temporary") ?? [];
+    const data = await admin.load(admin.filtersRef.current, admin.token.current, false, true,
+      outstanding.map(({ item }) => item.batch.batchId));
+    if (!data || !receipt || !outstanding.length) return;
+    if (!data.reconciled) { admin.setIssue("load"); return; }
+    const statuses = data.reconciled;
+    const expected = receipt.decision === "approve" ? "approved" : "rejected";
+    const results = receipt.results.map((result): BatchOutcome => {
+      if (outcomeGroup(result) !== "temporary") return result;
+      const current = statuses[result.item.batch.batchId];
+      if (!current) return { ...result, code: 404 };
+      if (current.status === "pending") return result;
+      const recorded = current.status === expected && current.reason === result.item.reason &&
+        (receipt.decision === "reject" || current.published);
+      return { ...result, code: recorded ? 200 : 409 };
+    });
+    setReceipt((current) => current === receipt ? { ...receipt, results } : current);
+    return results;
+  }
+
+  async function retryOutstanding() {
+    if (!receipt) return;
+    trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const results = await refresh();
+    if (!results) return;
+    const pending = results.filter((result) => outcomeGroup(result) === "temporary").map(({ item }) => item);
+    if (!pending.length) return;
+    setDialogTargets(pending.map(({ batch }) => batch));
+    await runBatch({ decision: receipt.decision, pending,
+      results: results.filter((result) => outcomeGroup(result) !== "temporary") }, admin.token.current);
+  }
+  const batchTargets = decision === "approve" ? dialogTargets.filter(({ zeroSecretCheck }) => zeroSecretCheck) : dialogTargets;
+  const jobTotal = job ? job.results.length + job.pending.length : 0;
+  const globalTotal = queue?.stats.batches[filters.status] ?? 0;
+  const failedLoad = issue === "load";
+  return <section className="space-y-4">
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 id="admin-review-title" tabIndex={-1} className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("queue.title")}</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{t("queue.subtitle")}</p>
+      </div>
+      <div className="flex items-center gap-2">
+        <Badge variant="secondary"><CheckCircle2 className="mr-1 size-3.5" aria-hidden="true" />{t("auth.verified")}</Badge>
+        <Button size="sm" variant="ghost" disabled={locked} onClick={() => signOut(false)}><LogOut aria-hidden="true" />{t("auth.logout")}</Button>
+      </div>
     </header>
-    {error && <p data-testid={ids.sessionExpiredBanner} role="alert" className="rounded-lg border border-danger/25 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
-    {notice && <p role="status" className={noticeKind === "success" ? "flex items-center gap-2 rounded-lg border border-success/25 bg-success/8 p-3 text-sm text-success" : "flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/8 p-3 text-sm"}>{noticeKind === "success" ? <CheckCircle2 className="size-4" aria-hidden="true" /> : <CircleAlert className="size-4" aria-hidden="true" />}{notice}</p>}
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-      <Tabs value={status} onValueChange={(value) => setStatus(value as ReviewStatus)}>
+    <div className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</div>
+    <div className="sr-only" aria-live="polite" aria-atomic="true">{pending && t("batch.selectionAnnouncement", {
+      total: selected.length, publishable, blocked: secretBlocked,
+    })}</div>
+    <div className="sr-only" aria-live="polite" aria-atomic="true">{!loading && !failedLoad && queue && t("filters.announcement", {
+      from: shownFrom, to: shownTo, total, page: queue.pagination.page,
+    })}</div>
+    {notice && <p role="status" className={`rounded-lg border p-3 text-sm ${notice.success ? "border-success/25 bg-success/8 text-success" : "border-warning/30 bg-warning/8"}`}>{notice.text}</p>}
+    {singleError && !single && <p role="alert" className="rounded-lg border border-danger/25 p-3 text-sm text-danger">{singleError}</p>}
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+      <Tabs value={filters.status} onValueChange={(value) => {
+        const status = adminReviewStatuses.find((item) => item === value);
+        if (status) navigate({ status });
+      }}>
         <TabsList variant="line" aria-label={t("queue.title")}>
-          {(["pending", "approved", "rejected"] as const).map((tab) => <TabsTrigger key={tab} value={tab} data-testid={ids[`tab${tab[0].toUpperCase()}${tab.slice(1)}` as keyof typeof ids]}>{t(`queue.${tab}`)} <span className="font-mono tabular-nums text-xs">{queue?.stats.batches[tab] ?? 0}</span></TabsTrigger>)}
+          {adminReviewStatuses.map((status) => <TabsTrigger key={status} value={status} disabled={locked} data-testid={tabIds[status]}>
+            {t(`queue.${status}`)} <span className="font-mono text-xs tabular-nums">{queue?.stats.batches[status] ?? 0}</span>
+          </TabsTrigger>)}
         </TabsList>
       </Tabs>
-      <Button variant="outline" onClick={() => void loadQueue(savedToken)}><RefreshCw aria-hidden="true" />{t("queue.refresh")}</Button>
+      <Button size="sm" variant="outline" disabled={locked || loading} data-testid={ids.refreshQueue} onClick={refresh}>
+        <RefreshCw aria-hidden="true" />{t("queue.refresh")}
+      </Button>
     </div>
-    {batches.length === 0 ? <div className="rounded-lg border border-dashed p-10 text-center"><CircleAlert className="mx-auto size-5 text-muted-foreground" aria-hidden="true" /><h2 className="mt-3 font-medium">{t(`empty.${status}Title`)}</h2><p className="mt-1 text-sm text-muted-foreground">{t(`empty.${status}Desc`)}</p><Button className="mt-4" variant="outline" onClick={() => status === "pending" ? void loadQueue(savedToken) : setStatus("pending")}>{status === "pending" ? t("queue.refresh") : t("empty.backToPending")}</Button></div> :
-      <div className="space-y-3">{batches.map((batch) => {
-        const domain = domainOf(batch);
-        const sites = batch.entries.filter((entry) => entry.kind === "site");
-        const endpoints = batch.entries.filter((entry) => entry.kind === "endpoint");
-        const safe = batch.zeroSecretCheck;
-        return <article key={batch.batchId} data-testid={ids.batchCard(batch.batchId)} className={`rounded-xl border bg-surface p-5 ${safe ? "" : "border-danger/30"}`}>
-          <div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{sites.map(({ payload }) => String(payload.displayName ?? payload.siteKey)).join(", ") || domain}</h2><Badge variant="outline" className="font-mono text-xs">{batch.source}</Badge><Badge variant={batch.status === "pending" ? "secondary" : "outline"}>{t(`queue.${batch.status}`)}</Badge><span className={`ml-auto inline-flex items-center gap-1.5 text-xs ${safe ? "text-success" : "text-danger"}`}>{safe ? <CheckCircle2 size={14} /> : <ShieldAlert size={14} />}{safe ? t("queue.zeroSecretPass") : t("queue.zeroSecretFail")}</span></div>
-          <dl className="mt-4 grid gap-x-6 gap-y-3 border-t pt-4 text-xs sm:grid-cols-2 lg:grid-cols-[1.1fr_0.7fr_1fr_1.6fr]">
-            <div><dt className="text-muted-foreground">{t("queue.domainLabel")}</dt><dd className="mt-1 break-all font-mono">{domain}</dd></div>
-            <div><dt className="text-muted-foreground">{t("queue.siteTypeLabel")}</dt><dd className="mt-1 font-mono">{sites.map(({ payload }) => String(payload.siteType ?? "unknown")).join(", ") || "unknown"}</dd></div>
-            <div><dt className="text-muted-foreground">{t("queue.submittedAtLabel")}</dt><dd className="mt-1 font-mono tabular-nums" title={new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(batch.generatedAt))}>{new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(batch.generatedAt))}</dd></div>
-            <div><dt className="text-muted-foreground">{t("queue.endpointsLabel")}</dt><dd className="mt-1 space-y-1 font-mono">{endpoints.map(({ payload }, index) => { const endpoint = String(payload.publicUrl ?? payload.origin); const endpointId = `${batch.batchId}-${index}`; return <div key={endpointId} className="flex min-w-0 items-center gap-1"><span className="min-w-0 truncate" title={endpoint}>{String(payload.endpointKind)} · {endpoint}</span><CopyControl text={endpoint} kind="address" testId={ids.endpointCopy(endpointId)} compact /></div>; })}</dd></div>
-          </dl>
-          {batch.review && <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">{new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(batch.review.reviewedAt))} · {batch.review.reason}</p>}
-          {batch.status === "pending" && <div className="mt-4 flex flex-wrap justify-end gap-2 border-t pt-4">{!safe && <span className="mr-auto self-center text-xs text-danger">{t("queue.noSecretHint")}</span>}<Button variant="outline" disabled={busyBatch === batch.batchId} data-testid={ids.rejectButton(batch.batchId)} onClick={() => { setRejecting(batch); setReason(""); setReasonError(false); }}>{t("queue.reject")}</Button><Button disabled={!safe || busyBatch === batch.batchId} data-testid={ids.approveButton(batch.batchId)} onClick={() => void decide(batch, "approve", t("queue.zeroSecretReason"))}>{busyBatch === batch.batchId && <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />}{busyBatch === batch.batchId ? t("queue.approving") : t("queue.approve")}</Button></div>}
-        </article>;
-      })}</div>}
-    <Dialog open={Boolean(rejecting)} onOpenChange={(open) => { if (!open && busyBatch !== rejecting?.batchId) setRejecting(null); }}>
-      {rejecting && <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto p-6 sm:max-w-md">
-        <form onSubmit={(event) => { event.preventDefault(); if (!reason.trim() || reason.trim().length > 200) { setReasonError(true); return; } void decide(rejecting, "reject", reason.trim()); }}>
-          <DialogTitle className="text-lg font-semibold">{t("rejectDialog.title")}</DialogTitle>
-          <DialogDescription className="mt-2">{t("rejectDialog.description", { domain: domainOf(rejecting) })}</DialogDescription>
-          <p className="mt-5 text-xs font-medium text-muted-foreground">{t("rejectDialog.presetsLabel")}</p>
-          <div className="mt-2 flex flex-wrap gap-2">{t.raw("rejectDialog.presets").map((preset: string) => <Button key={preset} type="button" variant="outline" size="sm" disabled={busyBatch === rejecting.batchId} onClick={() => { setReason(preset); setReasonError(false); }}>{preset}</Button>)}</div>
-          <label className="mt-4 block space-y-2 text-sm font-medium" htmlFor="admin-reject-reason">{t("rejectDialog.reasonLabel")}<textarea id="admin-reject-reason" data-testid={ids.rejectReasonInput} aria-invalid={reasonError} maxLength={200} rows={4} value={reason} onChange={(event) => { setReason(event.target.value); if (reasonError) setReasonError(false); }} placeholder={t("rejectDialog.reasonPlaceholder")} className="w-full rounded-lg border border-border bg-transparent p-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-focus/50" /></label>
-          {reasonError && <p role="alert" className="mt-2 text-sm text-danger">{t("rejectDialog.reasonRequired")}</p>}
-          {error && <p role="alert" className="mt-2 rounded-md border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
-          <div className="mt-5 flex justify-end gap-2"><Button variant="outline" type="button" disabled={busyBatch === rejecting.batchId} onClick={() => setRejecting(null)}>{t("rejectDialog.cancel")}</Button><Button variant="destructive" type="submit" data-testid={ids.rejectConfirm} disabled={busyBatch === rejecting.batchId}>{busyBatch === rejecting.batchId && <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />}{busyBatch === rejecting.batchId ? t("rejectDialog.submitting") : t("rejectDialog.confirm")}</Button></div>
-        </form>
-      </DialogContent>}
+    <QueueFilterBar filters={filters} disabled={locked} onChange={navigate} onReset={clearFilters} />
+    {failedLoad && <div className="flex flex-wrap items-center gap-2 rounded-md border border-danger/25 bg-danger/5 p-3 text-sm">
+      <p role="alert" className="flex-1 text-danger">{issueMessage}</p>
+      <Button size="sm" variant="outline" onClick={refresh}>{t("filters.retryLoad")}</Button>
+      <Button size="sm" variant="ghost" onClick={clearFilters}>{t("filters.clearAll")}</Button>
+      <Button size="sm" variant="ghost" onClick={() => admin.setIssue("")}>{t("receipt.close")}</Button>
+    </div>}
+    {admin.clamped && <p className="text-sm text-muted-foreground" aria-live="polite">{t("pagination.clampedNotice", admin.clamped)}</p>}
+    {admin.pruned > 0 && <p aria-live="polite" className="text-sm text-muted-foreground">{t(pending ? "selection.prunedNotice" : "selection.cleared", { count: admin.pruned })}</p>}
+    {receipt && <BatchReceipt groups={groups} decision={receipt.decision} disabled={disabled} pending={pending} filtering={viewingFailures}
+      onClose={() => { setReceipt(null); if (viewingFailures) void admin.showOnly([]); }}
+      onFilter={() => void admin.showOnly(viewingFailures ? [] : failureIds)} onRefresh={refresh}
+      onReject={(targets) => openBatch("reject", targets)}
+      onRetry={() => void retryOutstanding()} />}
+    {only.length > 0 && <div className="flex items-center gap-2 text-sm">
+      <span>{t(viewingFailures ? "receipt.filtered" : "selection.onlySelected")}</span>
+      <Button variant="ghost" size="sm" disabled={locked} onClick={() => void admin.showOnly([])}>{t("filters.showAll")}</Button>
+    </div>}
+    <div aria-busy={loading} className="space-y-3">
+      {pending && <BatchSelectionHeader pageCount={rows.length} pageSelected={pageSelected} selected={selected.length}
+        total={total} disabled={disabled} canSelectPage={rows.length > 0 && (pageSelected === rows.length || selected.length + rows.length - pageSelected <= maxAdminBatchSize)}
+        expanded={expanded} onPage={() => { setAnchor(null); changeSelection([...rowIds], pageSelected !== rows.length); }}
+        onScope={() => void previewScope()} />}
+      <p className="font-mono text-xs tabular-nums text-muted-foreground">
+        {t("filters.resultSummary", { from: shownFrom, to: shownTo, total })}
+      </p>
+      {rows.length > 0 ? rows.map((batch) => <BatchCard key={batch.batchId} batch={batch} selected={selectedIds.has(batch.batchId)}
+        locked={disabled} busy={busySingle === batch.batchId}
+        selectionDisabled={disabled || (selected.length >= maxAdminBatchSize && !selectedIds.has(batch.batchId))}
+        onToggle={(range) => toggleRow(batch.batchId, range)} failure={inline.get(batch.batchId)}
+        onApprove={() => void decideOne(batch, "approve", t("queue.zeroSecretReason"))}
+        onReject={() => { setSingleError(""); setSingleReason(""); setSingle(batch); }} />)
+        : !loading && <div data-testid={globalTotal ? ids.filteredEmpty : undefined} className="rounded-lg border border-dashed p-8 text-center">
+          <CircleAlert className="mx-auto size-5 text-muted-foreground" aria-hidden="true" />
+          <h2 className="mt-3 font-medium">{t(globalTotal ? "empty.filteredTitle" : `empty.${filters.status}Title`)}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{globalTotal ? t("empty.filteredDesc", { total: globalTotal }) : t(`empty.${filters.status}Desc`)}</p>
+          <Button className="mt-4" variant="outline" disabled={locked} onClick={() => {
+            if (only.length) void admin.showOnly([]);
+            else if (globalTotal) clearFilters();
+            else if (pending) refresh();
+            else navigate({ status: "pending" });
+          }}>{t(only.length ? "filters.showAll" : globalTotal ? "filters.clearAll" : pending ? "queue.refresh" : "empty.backToPending")}</Button>
+        </div>}
+      {queue && <QueuePagination pagination={queue.pagination} total={total} disabled={disabled}
+        onPage={(page) => navigate({ page })} onSize={(pageSize) => navigate({ pageSize })} />}
+    </div>
+    {pending && selected.length > 0 && <BatchDecisionDock selected={selected.length} publishable={publishable} secretBlocked={secretBlocked}
+      otherPages={selected.length - pageSelected} disabled={disabled} viewingSelected={viewingSelected}
+      onApprove={() => openBatch("approve")} onReject={() => openBatch("reject")} onClear={clearSelection}
+      onView={() => void admin.showOnly(viewingSelected ? [] : [...selectedIds])} />}
+    <Dialog open={Boolean(scope)} onOpenChange={(open) => { if (!open) setScope(null); }}>
+      <DialogContent showCloseButton={false} onEscapeKeyDown={(event) => { if (scopeLoading) event.preventDefault(); }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          (document.querySelector<HTMLElement>(`[data-testid="${ids.selectAllFiltered}"]`) ?? document.getElementById("admin-review-title"))?.focus();
+        }}>
+        <DialogTitle>{t("selection.confirmTitle")}</DialogTitle>
+        <DialogDescription>{t("selection.confirmDescription", { count: scope?.batches.length ?? 0, total: scope?.total ?? 0 })}</DialogDescription>
+        <div className="flex flex-wrap justify-end gap-2">
+          <DialogClose asChild><Button variant="outline" disabled={scopeLoading}>{t("rejectDialog.cancel")}</Button></DialogClose>
+          <Button disabled={!scope?.batches.length} data-testid={ids.selectFilteredConfirm} onClick={() => {
+            if (!scope) return;
+            admin.changeSelection(scope.batches);
+            setExpanded(true);
+            setScope(null);
+          }}>{t("selection.confirm")}</Button>
+        </div>
+      </DialogContent>
     </Dialog>
+    {decision && !reauth && <BatchDialog decision={decision} batches={dialogTargets} draft={draft} onDraft={setDraft}
+      approveReason={approveReason} onApproveReason={setApproveReason}
+      trigger={trigger} otherPages={batchTargets.filter(({ batchId }) => !rowIds.has(batchId)).length} expanded={expanded}
+      onClose={dismissConfirmations} progress={job ? { done: job.results.length, total: jobTotal, stopping } : undefined}
+      onSubmit={(items) => void runBatch({ decision, pending: items, results: [] }, admin.token.current)}
+      onCancelRemaining={() => { stop.current = true; setStopping(true); }} />}
+    {single && !reauth && <SingleRejectDialog domain={single.display.domain} busy={Boolean(busySingle)} error={singleError}
+      reason={singleReason} onReason={setSingleReason}
+      onClose={() => setSingle(null)} onSubmit={(reason) => void decideOne(single, "reject", reason)} />}
+    {reauth && <ReauthDialog error={issue === "expired" ? "" : issueMessage} loading={admin.authenticating}
+      progress={job ? { done: job.results.length, remaining: job.pending.length } : undefined}
+      onSubmit={(token) => void verifyAndContinue(token)} onExit={() => signOut(true)} />}
   </section>;
-}
-
-function domainOf(batch: Batch): string {
-  const site = batch.entries.find((entry) => entry.kind === "site");
-  const origin = site?.payload.origin;
-  if (typeof origin === "string") {
-    try { return new URL(origin).host; } catch { return origin; }
-  }
-  const endpoint = batch.entries.find((entry) => entry.kind === "endpoint")?.payload.origin;
-  if (typeof endpoint === "string") {
-    try { return new URL(endpoint).host; } catch { return endpoint; }
-  }
-  return "—";
 }

@@ -8,7 +8,7 @@ import { adminTestIds as ids } from "~/components/admin/test-ids";
 import AdminPage from "./page";
 
 function mount() {
-  return render(<NextIntlClientProvider locale="en" messages={en}><AdminPage /></NextIntlClientProvider>);
+  return render(<NextIntlClientProvider locale="en" messages={en} timeZone="UTC"><AdminPage /></NextIntlClientProvider>);
 }
 
 describe("admin review workspace", () => {
@@ -89,5 +89,30 @@ describe("admin review workspace", () => {
     mount();
     expect(await screen.findByTestId("admin-auth-error")).toHaveTextContent("Verification is temporarily unavailable");
     expect(screen.queryByTestId("admin-unconfigured")).not.toBeInTheDocument();
+  });
+
+  it("dismisses the receipt while the reviewed tab is still loading", async () => {
+    const batchId = "reviewed-batch";
+    const stats = { batches: { pending: 1, approved: 0, rejected: 0 } };
+    vi.mocked(fetch).mockReset()
+      .mockResolvedValueOnce(Response.json({ configured: true }))
+      .mockResolvedValueOnce(Response.json({ stats, batches: [{
+        batchId, status: "pending", source: "admin_import", generatedAt: "2026-12-01T00:00:00Z",
+        zeroSecretCheck: true, review: null, summary: {}, entries: [],
+      }] }))
+      .mockResolvedValueOnce(Response.json({ results: [{ batchId, ok: true, status: "rejected" }] }))
+      .mockResolvedValueOnce(Response.json({ stats, batches: [] }))
+      .mockImplementationOnce(() => new Promise<Response>(() => {}));
+    const user = userEvent.setup();
+    localStorage.setItem("admin-review-token", "valid");
+    mount();
+    await user.click(await screen.findByTestId(ids.batchCheckbox(batchId)));
+    await user.click(screen.getByTestId(ids.batchRejectOpen));
+    await user.type(screen.getByTestId(ids.batchRejectSharedInput), "Duplicate");
+    await user.click(screen.getByTestId(ids.batchRejectConfirm));
+    await screen.findByTestId(ids.batchReceipt);
+    await user.click(screen.getByTestId(ids.tabRejected));
+    await user.click(screen.getByTestId(ids.batchReceiptClose));
+    expect(screen.queryByTestId(ids.batchReceipt)).not.toBeInTheDocument();
   });
 });

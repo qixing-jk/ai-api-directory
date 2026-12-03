@@ -29,7 +29,7 @@ afterEach(async () => {
   }
 });
 
-function submit(observations: unknown[], id = batchId) {
+function submit(observations: unknown[], id = batchId, generatedAt = developmentObservationBatch.generatedAt) {
   return receive(
     new Request("https://directory.test/api/observations", {
       method: "POST",
@@ -37,6 +37,7 @@ function submit(observations: unknown[], id = batchId) {
       body: JSON.stringify({
         ...developmentObservationBatch,
         batchId: id,
+        generatedAt,
         source: "all_api_hub_extension",
         producer: {
           ...developmentObservationBatch.producer,
@@ -149,6 +150,74 @@ describe("admin observation review using local persistence", () => {
     vi.stubEnv("ADMIN_REVIEWER_ID", "reviewer-a");
   });
 
+  it("filters and clamps a page independently of the global counters", async () => {
+    const olderId = "354f2869-006d-425b-b81e-8985fe55eeef";
+    const archivedId = "63c41610-802e-4bbe-b8ef-882425d88ed0";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-03T00:00:00.000Z"));
+    try {
+      for (const id of [batchId, olderId, archivedId]) {
+        expect((await submit([candidateSite, candidateEndpoint], id, observedAt)).status).toBe(201);
+      }
+      expect((await decide("reject", "Already reviewed", false, archivedId)).status).toBe(200);
+      const response = await GET(new Request(
+        `${url}?status=pending&kind=model,endpoint&source=all_api_hub_extension&range=7d&risk=safe_only&q=API.CEREBRAS.AI&page=9&pageSize=1`,
+        { headers: adminHeaders },
+      ));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        batches: [{ batchId, display: { domain: "cerebras.ai" } }],
+        stats: { batches: { pending: 2, approved: 0, rejected: 1 }, filteredTotal: 2 },
+        pagination: { page: 2, pageSize: 1, totalPages: 2, hasPrevPage: true, hasNextPage: false },
+        serverTime: "2026-12-03T00:00:00.000Z",
+      });
+      const outsideRange = await GET(new Request(`${url}?range=24h`, { headers: adminHeaders }));
+      expect((await outsideRange.json()).batches).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("authenticates bulk review before reading the body and preserves per-item idempotence", async () => {
+    const blockedId = "354f2869-006d-425b-b81e-8985fe55eeef";
+    const conflictId = "63c41610-802e-4bbe-b8ef-882425d88ed0";
+    const missingId = "63c41610-802e-4bbe-b8ef-882425d88ed1";
+    const { POST: bulk } = await import("./batch-decision/route");
+    const unauthorized = new Request(`${url}/batch-decision`, { method: "POST", body: "unread body" });
+    expect((await bulk(unauthorized)).status).toBe(401);
+    expect(unauthorized.bodyUsed).toBe(false);
+    expect((await submit([candidateSite, candidateEndpoint])).status).toBe(201);
+    expect((await submit([{ ...candidateSite, siteKey: "pretend-service", displayName: "Synthetic Relay" }], blockedId)).status).toBe(201);
+    expect((await submit([candidateSite], conflictId)).status).toBe(201);
+    expect((await decide("reject", "Previously reviewed", false, conflictId)).status).toBe(200);
+    const items = [batchId, blockedId, conflictId, missingId].map((id) => ({
+      batchId: id,
+      reason: "Checked sources",
+    }));
+    const execute = (itemsToSubmit = items) => bulk(new Request(`${url}/batch-decision`, {
+      method: "POST",
+      headers: { ...adminHeaders, "content-type": "application/json" },
+      body: JSON.stringify({ decision: "approve", items: itemsToSubmit }),
+    }));
+    const response = await execute();
+    expect(response.status).toBe(200);
+    const outcome = await response.json();
+    expect(outcome).toMatchObject({
+      summary: { requested: 4, succeeded: 1, conflicted: 1, blocked: 1, failed: 1 },
+      results: [
+        { batchId, ok: true, review: { publication: { reviewer: "reviewer-a" } } },
+        { batchId: blockedId, statusCode: 422, retryable: false },
+        { batchId: conflictId, statusCode: 409, retryable: false },
+        { batchId: missingId, statusCode: 404, retryable: false },
+      ],
+    });
+    expect(await (await execute()).json()).toEqual(outcome);
+    expect((await execute(Array.from({ length: 51 }, (_, index) => ({
+      batchId: `63c41610-802e-4bbe-b8ef-${String(index).padStart(12, "0")}`,
+      reason: "Checked sources",
+    })))).status).toBe(400);
+  });
+
   it("lists the persisted batch with pending candidate entries and counts", async () => {
     expect((await submit([candidateSite, candidateEndpoint])).status).toBe(201);
     expect(await list()).toMatchObject({
@@ -244,6 +313,14 @@ describe("admin observation review using local persistence", () => {
       (await submit([{ ...candidateSite, allApiHub }, candidateEndpoint]))
         .status,
     ).toBe(201);
+    for (const [risk, expected] of [
+      ["safe_only", [expect.objectContaining({ batchId, zeroSecretCheck: true })]],
+      ["zero_secret_fail", []],
+    ] as const) {
+      const response = await GET(new Request(url + "?status=pending&risk=" + risk, { headers: adminHeaders }));
+      expect(response.status).toBe(200);
+      expect((await response.json()).batches).toEqual(expected);
+    }
     expect(await publicSites("?slug=cerebras")).toEqual([]);
     expect(
       (await decide("approve", "Checked public documentation")).status,
@@ -253,6 +330,11 @@ describe("admin observation review using local persistence", () => {
 
     const first = await decide("approve", "Checked public documentation", true);
     expect(first.status).toBe(200);
+    const refreshed = await GET(new Request(url + "?status=pending&q=unrelated&reconcile=" + batchId, { headers: adminHeaders }));
+    expect(await refreshed.json()).toMatchObject({
+      batches: [],
+      reconciled: { [batchId]: { status: "approved", reason: "Checked public documentation", published: true } },
+    });
     const outcome = await first.json();
     expect(outcome).toMatchObject({
       status: "approved",
