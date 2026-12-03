@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, eq, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { ObservationCandidateEntry } from "~/domain/observation/candidates";
 import {
@@ -9,6 +9,8 @@ import {
 import {
   observationBatches,
   observationCandidates,
+  observationQueueStats,
+  observationQueueSearchTerms,
 } from "~/db/schema/observations";
 import { publishedProjectionRecords } from "~/db/schema/publishing";
 import { mapDirectoryProjectionPayload } from "~/server/db/mappers/public-projection";
@@ -28,6 +30,9 @@ import {
   type ObservationStore,
 } from "./store";
 import { summarizeObservationPlan } from "~/server/db/repositories/observation-candidates";
+import { buildObservationQueueIndex } from "./queue-index";
+import type { AdminObservationQueueResponse, AdminQueueFilters } from "~/contracts/admin/observation-queue";
+import type { ObservationReviewStatus } from "~/domain/observation/review";
 
 // Shared SQL surface supports postgres-js in production and PostgreSQL in tests.
 export function createPostgresObservationStore<
@@ -60,7 +65,169 @@ export function createPostgresObservationStore<
     kind: observationCandidates.kind,
     payload: observationCandidates.payload,
   };
+  async function queryQueue(input: {
+    filters: AdminQueueFilters;
+    selection: string[];
+    only: string[];
+    reconcile: string[];
+    serverTime: string;
+  }): Promise<AdminObservationQueueResponse> {
+    const { filters, selection, only, reconcile, serverTime } = input;
+    const status = sql<ObservationReviewStatus>`coalesce(${observationBatches.review}->>'status', 'pending')`;
+    const generatedAt = observationBatches.queueGeneratedAt;
+    const conditions = [eq(status, filters.status)];
+    if (filters.source !== "all") {
+      conditions.push(eq(sql<string>`${observationBatches.metadata}->>'source'`, filters.source));
+    }
+    if (filters.kind.length) {
+      const kindConditions = filters.kind.map((kind) => {
+        if (kind === "site") return gt(sql<number>`coalesce((${observationBatches.summary}->>'siteCandidates')::int, 0)`, 0);
+        if (kind === "endpoint") return gt(sql<number>`coalesce((${observationBatches.summary}->>'endpointCandidates')::int, 0)`, 0);
+        if (kind === "model") return gt(sql<number>`coalesce((${observationBatches.summary}->>'modelCandidates')::int, 0) + coalesce((${observationBatches.summary}->>'modelRouteCandidates')::int, 0)`, 0);
+        return gt(sql<number>`coalesce((${observationBatches.summary}->>'priceCandidates')::int, 0)`, 0);
+      });
+      conditions.push(or(...kindConditions)!);
+    }
+    if (filters.range !== "all") {
+      const hours = { "24h": 24, "7d": 168, "30d": 720 }[filters.range];
+      const now = Date.parse(serverTime);
+      conditions.push(gte(generatedAt, new Date(now - hours * 3_600_000)));
+      conditions.push(lte(generatedAt, new Date(now)));
+    }
+    if (filters.risk === "zero_secret_fail") conditions.push(eq(observationBatches.queueZeroSecret, false));
+    if (filters.risk === "safe_only") {
+      conditions.push(eq(observationBatches.queueZeroSecret, true));
+      conditions.push(eq(sql<number>`coalesce((${observationBatches.summary}->>'riskReviewItems')::int, 0)`, 0));
+    }
+    if (filters.risk === "has_risk") {
+      conditions.push(gt(sql<number>`coalesce((${observationBatches.summary}->>'riskReviewItems')::int, 0)`, 0));
+    }
+    if (filters.q) {
+      const query = filters.q.toLowerCase();
+      const characters = Array.from(query);
+      const gramSize = characters.length < 3 ? characters.length : 3;
+      const requiredTerms = [...new Set(Array.from(
+        { length: characters.length - gramSize + 1 },
+        (_, index) => characters.slice(index, index + gramSize).join(""),
+      ))];
+      const matchingSearchTerms = sql.join(requiredTerms.map((term) => sql`${term}`), sql`, `);
+      const matchingSearchBatches = sql`(
+        select search_term.batch_id
+        from observation_queue_search_terms as search_term
+        join observation_batches as searchable_batch
+          on searchable_batch.batch_id = search_term.batch_id
+        where search_term.term in (${matchingSearchTerms})
+          and searchable_batch.queue_search_fields is not null
+          and exists (
+            select 1
+            from jsonb_array_elements_text(searchable_batch.queue_search_fields) as search_field(value)
+            where position(${query} in lower(search_field.value)) > 0
+          )
+        group by search_term.batch_id
+        having count(distinct search_term.term) = ${requiredTerms.length}
+      )`;
+      conditions.push(or(
+        inArray(observationBatches.batchId, matchingSearchBatches),
+        sql`left(lower(${observationBatches.batchId}::text), length(${query})) = ${query}`,
+      )!);
+    }
+    const matching = and(...conditions)!;
+    const groupedStats = await db
+      .select({
+        status: observationQueueStats.status,
+        batches: observationQueueStats.batches,
+        candidates: observationQueueStats.candidates,
+      })
+      .from(observationQueueStats);
+    const stats = {
+      batches: { pending: 0, approved: 0, rejected: 0 },
+      candidates: { pending: 0, approved: 0, rejected: 0 },
+      filteredTotal: 0,
+    };
+    for (const row of groupedStats) {
+      stats.batches[row.status] = row.batches;
+      stats.candidates[row.status] = row.candidates;
+    }
+    const matchingSelection = selection.length
+      ? (await db
+          .select({ batchId: observationBatches.batchId })
+          .from(observationBatches)
+          .where(and(matching, inArray(observationBatches.batchId, selection)))
+          .orderBy(
+            ...queueOrder(filters),
+          )).map(({ batchId }) => batchId)
+      : [];
+    const visibleConditions = only.length
+      ? and(matching, inArray(observationBatches.batchId, only))!
+      : matching;
+    const [visibleCount] = await db
+      .select({ total: count() })
+      .from(observationBatches)
+      .where(visibleConditions);
+    stats.filteredTotal = visibleCount.total;
+    const totalPages = Math.max(1, Math.ceil(stats.filteredTotal / filters.pageSize));
+    const page = Math.min(filters.page, totalPages);
+    const reconcileRows = reconcile.length
+      ? await db
+          .select({ batchId: observationBatches.batchId, review: observationBatches.review })
+          .from(observationBatches)
+          .where(inArray(observationBatches.batchId, reconcile))
+      : [];
+    const reconciled: NonNullable<AdminObservationQueueResponse["reconciled"]> = {};
+    for (const { batchId, review } of reconcileRows) {
+      reconciled[batchId] = review
+        ? { status: review.status, reason: review.reason, published: Boolean(review.publication) }
+        : { status: "pending" };
+    }
+    const pageRows = await db
+      .select({
+        batchId: observationBatches.batchId,
+        metadata: observationBatches.metadata,
+        summary: observationBatches.summary,
+        review: observationBatches.review,
+        display: observationBatches.queueDisplay,
+        zeroSecretCheck: observationBatches.queueZeroSecret,
+      })
+      .from(observationBatches)
+      .where(visibleConditions)
+      .orderBy(...queueOrder(filters))
+      .limit(filters.pageSize)
+      .offset((page - 1) * filters.pageSize);
+    return {
+      batches: pageRows.map(({ batchId, metadata, summary, review, display, zeroSecretCheck }) => ({
+        batchId,
+        source: metadata.source,
+        generatedAt: metadata.generatedAt,
+        status: review?.status ?? "pending",
+        zeroSecretCheck: Boolean(zeroSecretCheck),
+        summary,
+        display: display ?? { domain: null, names: [], siteTypes: [], endpoints: [] },
+        review: review && { reviewedAt: review.reviewedAt, reason: review.reason },
+      })),
+      stats,
+      pagination: { page, pageSize: filters.pageSize, totalPages, hasNextPage: page < totalPages, hasPrevPage: page > 1 },
+      appliedFilters: filters,
+      serverTime,
+      ...(reconcile.length > 0 && { reconciled }),
+      matchingSelection,
+    };
+  }
+
+  function queueOrder(filters: AdminQueueFilters) {
+    const generatedAt = observationBatches.queueGeneratedAt;
+    const timeOrder = filters.sort === "oldest" ? asc(generatedAt) : desc(generatedAt);
+    if (filters.sort === "risk_first") {
+      return [
+        asc(sql`case when ${observationBatches.queueZeroSecret} = false then 0 else 1 end`),
+        desc(sql`coalesce((${observationBatches.summary}->>'riskReviewItems')::int, 0)`),
+        desc(generatedAt),
+        asc(observationBatches.batchId),
+      ];
+    }
+    return [timeOrder, asc(observationBatches.batchId)];
+  }
   return {
+    queryQueue,
     async appendBatch(input, options) {
       const { metadata, contentHash, legacyContentHash, plan } =
         prepareObservationBatch(input, options);
@@ -89,7 +256,9 @@ export function createPostgresObservationStore<
           };
         }
         let ordinal = 0;
+        const entries: ObservationCandidateEntry[] = [];
         const source = createObservationCandidateWriteSource(async (entry) => {
+          entries.push(entry);
           const [row] = await tx
             .insert(observationCandidates)
             .values({
@@ -102,6 +271,22 @@ export function createPostgresObservationStore<
           return row;
         });
         await createObservationCandidateAppender(source).appendDryRunPlan(plan);
+        const queueIndex = buildObservationQueueIndex(entries);
+        await tx
+          .update(observationBatches)
+          .set({
+            queueGeneratedAt: new Date(metadata.generatedAt),
+            queueSearchFields: queueIndex.searchFields,
+            queueZeroSecret: queueIndex.zeroSecretCheck,
+            queueDisplay: queueIndex.display,
+          })
+          .where(eq(observationBatches.batchId, metadata.batchId));
+        if (queueIndex.searchTerms.length) {
+          await tx
+            .insert(observationQueueSearchTerms)
+            .values(queueIndex.searchTerms.map((term) => ({ batchId: metadata.batchId, term })))
+            .onConflictDoNothing();
+        }
         return { status: "accepted", storage: "postgres", summary };
       });
     },

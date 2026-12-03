@@ -380,9 +380,9 @@ export default function AdminPage() {
         <RefreshCw aria-hidden="true" />{t("queue.refresh")}
       </Button>
     </div>
+    <QueueFilterBar filters={filters} disabled={locked} onChange={navigate} onReset={clearFilters} />
     {adminReviewStatuses.map((status) => <TabsContent key={status} value={status} className="space-y-4 text-inherit focus-visible:outline-2 focus-visible:outline-focus">
     {status === filters.status && <>
-    <QueueFilterBar filters={filters} disabled={locked} onChange={navigate} onReset={clearFilters} />
     {failedLoad && <div className="flex flex-wrap items-center gap-2 rounded-md border border-danger/25 bg-danger/5 p-3 text-sm">
       <p role="alert" className="flex-1 text-danger">{issueMessage}</p>
       <Button size="sm" variant="outline" onClick={refresh}>{t("filters.retryLoad")}</Button>

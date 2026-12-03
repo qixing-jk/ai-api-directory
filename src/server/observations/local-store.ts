@@ -110,6 +110,31 @@ export function createLocalObservationStore(
   directory: string,
 ): ObservationStore {
   const reviewDirectory = join(directory, "reviews");
+  let batchesCache: Promise<ObservationBatchRecord[]> | undefined;
+
+  function invalidateBatchesCache() {
+    batchesCache = undefined;
+  }
+
+  async function readBatches() {
+    const batches = (await listFiles(directory)).filter((name) =>
+      name.endsWith(".json"),
+    );
+    const { reviews } = await readReviewHistory(reviewDirectory);
+    return Promise.all(
+      batches.map(async (name) => {
+        const { metadata, summary, entries } =
+          await readJsonFile<StoredBatch>(join(directory, name));
+        return {
+          metadata,
+          summary,
+          entries,
+          review: reviews.get(metadata.batchId) ?? null,
+        };
+      }),
+    );
+  }
+
   return {
     async appendBatch(batch, options) {
       const { metadata, contentHash, legacyContentHash, plan } =
@@ -130,6 +155,7 @@ export function createLocalObservationStore(
           summary,
         })
       ) {
+        invalidateBatchesCache();
         return { status: "accepted", storage: "local_development", summary };
       }
       const previous = await readJsonFile<StoredBatch>(join(directory, file));
@@ -163,22 +189,11 @@ export function createLocalObservationStore(
       };
     },
     async listBatches() {
-      const batches = (await listFiles(directory)).filter((name) =>
-        name.endsWith(".json"),
-      );
-      const { reviews } = await readReviewHistory(reviewDirectory);
-      return Promise.all(
-        batches.map(async (name) => {
-          const { metadata, summary, entries } =
-            await readJsonFile<StoredBatch>(join(directory, name));
-          return {
-            metadata,
-            summary,
-            entries,
-            review: reviews.get(metadata.batchId) ?? null,
-          };
-        }),
-      );
+      batchesCache ??= readBatches().catch((error) => {
+        batchesCache = undefined;
+        throw error;
+      });
+      return batchesCache;
     },
     async decide(command) {
       let batch: StoredBatch;
@@ -207,6 +222,7 @@ export function createLocalObservationStore(
           );
         }
         if (await writeNewJson(reviewDirectory, `${version}.json`, event)) {
+          invalidateBatchesCache();
           return review;
         }
       }

@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,9 +14,36 @@ function mount() {
 describe("admin review workspace", () => {
   beforeEach(() => {
     localStorage.clear();
+    window.history.replaceState(null, "", "/admin");
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(Response.json({ configured: true }))
       .mockResolvedValueOnce(Response.json({ batches: [], stats: { batches: { pending: 0, approved: 0, rejected: 0 } } })));
+  });
+
+  it("keeps and applies a search typed just before switching review tabs", async () => {
+    const emptyQueue = { batches: [], stats: { batches: { pending: 0, approved: 0, rejected: 0 } } };
+    vi.mocked(fetch).mockImplementation(async () => Response.json(emptyQueue));
+    localStorage.setItem("admin-review-token", "valid");
+    mount();
+    const search = await screen.findByTestId(ids.searchInput);
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(search, { target: { value: "demo" } });
+      expect(new URLSearchParams(window.location.search).has("q")).toBe(false);
+
+      await act(async () => {
+        fireEvent.keyDown(screen.getByTestId(ids.tabApproved), { key: "Enter" });
+      });
+      expect(screen.getByTestId(ids.tabApproved)).toHaveAttribute("aria-selected", "true");
+      expect(screen.getByTestId(ids.searchInput)).toHaveValue("demo");
+
+      await act(() => vi.advanceTimersByTimeAsync(300));
+      const params = new URLSearchParams(window.location.search);
+      expect(params.get("status")).toBe("approved");
+      expect(params.get("q")).toBe("demo");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps the review queue behind a token gate and reports invalid credentials", async () => {

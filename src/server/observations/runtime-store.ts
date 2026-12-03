@@ -6,6 +6,7 @@ import type { ObservationStore } from "./store";
 
 // One pool per Node worker. A configured but failing DB never falls back to disk.
 let postgresStore: { databaseUrl: string; store: ObservationStore } | undefined;
+let localStore: { directory: string; store: ObservationStore } | undefined;
 
 export async function readPublishedObservationDirectory() {
   // The curated directory can deploy without enabling observation storage.
@@ -44,7 +45,9 @@ export function observationStore(): ObservationStore {
   ) {
     throw new Error("Postgres is required outside local development");
   }
-  return createLocalObservationStore(
-    process.env.OBSERVATION_LOCAL_DIR ?? ".local/observations",
-  );
+  const directory = process.env.OBSERVATION_LOCAL_DIR ?? ".local/observations";
+  if (!localStore || localStore.directory !== directory) {
+    localStore = { directory, store: createLocalObservationStore(directory) };
+  }
+  return localStore.store;
 }

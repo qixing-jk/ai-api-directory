@@ -40,6 +40,43 @@ async function expectSearchHintFits(page: Page) {
   expect(overflow).toBeLessThanOrEqual(1);
 }
 
+async function expectSelectionRingContrast(page: Page, batchId: string) {
+  const result = await page.getByTestId(ids.batchCard(batchId)).evaluate((card) => {
+    const boxShadow = getComputedStyle(card).boxShadow;
+    const shadowColor = boxShadow.match(/((?:rgba?|oklab)\([^)]*\))\s+0px 0px 0px 1px inset/)?.[1];
+    if (!shadowColor) throw new Error(`Selected batch card has no visible ring shadow: ${boxShadow}`);
+
+    const backgroundColor = getComputedStyle(card).backgroundColor;
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    const surface = context.getImageData(0, 0, 1, 1).data;
+    context.fillStyle = shadowColor;
+    context.fillRect(0, 0, 1, 1);
+    const ring = context.getImageData(0, 0, 1, 1).data;
+
+    function luminance([red, green, blue]: Uint8ClampedArray) {
+      const linear = [red, green, blue].map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+    }
+
+    const surfaceLuminance = luminance(surface);
+    const ringLuminance = luminance(ring);
+    return {
+      contrast: (Math.max(surfaceLuminance, ringLuminance) + 0.05) /
+        (Math.min(surfaceLuminance, ringLuminance) + 0.05),
+      boxShadow,
+      shadowColor,
+      backgroundColor,
+    };
+  });
+  expect(result.contrast, JSON.stringify(result)).toBeGreaterThanOrEqual(3);
+}
+
 type MockRequest = { decision: "approve" | "reject"; items: { batchId: string; reason: string }[] };
 type MockResult =
   | { batchId: string; ok: true; status: "approved" | "rejected" }
@@ -108,6 +145,10 @@ for (const subset of ["selected", "failed"] as const) {
     });
     await login(page);
     await page.getByTestId(ids.selectAllPage).click();
+    const selectedCard = page.getByTestId(ids.batchCard(id(0)));
+    await expect(selectedCard).toHaveClass(/ring-1/);
+    await expect(selectedCard).not.toHaveClass(/border-l/);
+    await expectSelectionRingContrast(page, id(0));
     await page.getByTestId(ids.paginationNext).click();
     await page.getByTestId(ids.batchCheckbox(id(22))).click();
     if (fail) {
@@ -425,6 +466,9 @@ test("restores filters and pagination from the URL and uses a drawer at 390px in
   await expect(page.getByTestId(ids.batchCheckbox(id(1)))).toBeVisible();
   await page.getByTestId(ids.batchCheckbox(id(1))).click();
   await expect(page.getByTestId(ids.batchDock)).toBeInViewport();
+  await expect(page.getByTestId(ids.batchCard(id(1)))).toHaveClass(/ring-1/);
+  await expect(page.getByTestId(ids.batchCard(id(1)))).not.toHaveClass(/border-l/);
+  await expectSelectionRingContrast(page, id(1));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await capture(page, "07-mobile-dark-selection");
 });

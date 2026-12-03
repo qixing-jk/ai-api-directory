@@ -5,11 +5,11 @@ import {
   ObservationReviewConflictError,
   type ObservationReviewStatus,
 } from "~/domain/observation/review";
-import type { AdminDecisionFailure, AdminObservationQueueResponse, AdminQueueFilters } from "~/contracts/admin/observation-queue";
+import type { AdminDecisionFailure, AdminObservationBatch, AdminObservationQueueResponse, AdminQueueFilters } from "~/contracts/admin/observation-queue";
 import { filterObservationQueue, type QueueCandidate } from "~/domain/observation/queue-filter";
 import { observationStore } from "./runtime-store";
 import { candidateCount, type ObservationBatchRecord } from "./store";
-import { findSensitiveObservationField } from "~/domain/observation/policy";
+import { buildObservationQueueIndex } from "./queue-index";
 
 const emptyCounts = (): Record<ObservationReviewStatus, number> => ({
   pending: 0,
@@ -18,36 +18,16 @@ const emptyCounts = (): Record<ObservationReviewStatus, number> => ({
 });
 
 function passesZeroSecretCheck(entries: ObservationBatchRecord["entries"]) {
-  return entries.every((entry, index) => {
-    if (entry.kind !== "site") return findSensitiveObservationField(entry) === null;
-    // Site payloads carry the typed adapter metadata from the intake observation.
-    const { payload, ...fields } = entry;
-    return findSensitiveObservationField(fields) === null &&
-      findSensitiveObservationField(payload, ["observations", String(index)]) === null;
-  });
-}
-
-function candidateDetails(entries: ObservationBatchRecord["entries"]) {
-  const sites = entries.filter((entry) => entry.kind === "site").map(({ payload }) => payload);
-  const endpoints = entries.filter((entry) => entry.kind === "endpoint").map(({ payload }) => ({
-    url: payload.publicUrl ?? payload.origin,
-    kind: payload.endpointKind,
-  }));
-  const origin = sites[0]?.origin ?? endpoints[0]?.url;
-  return {
-    zeroSecretCheck: passesZeroSecretCheck(entries),
-    display: {
-      domain: origin ? URL.parse(origin)?.host ?? null : null,
-      names: sites.map(({ displayName }) => displayName),
-      siteTypes: sites.map(({ siteType }) => siteType),
-      endpoints,
-    },
-  };
+  return buildObservationQueueIndex(entries).zeroSecretCheck;
 }
 
 export async function pageObservationReviews(filters: AdminQueueFilters, selection: string[], only: string[], reconcile: string[]): Promise<AdminObservationQueueResponse> {
   const serverTime = new Date().toISOString();
-  const records = await observationStore().listBatches();
+  const store = observationStore();
+  if (store.queryQueue) {
+    return store.queryQueue({ filters, selection, only, reconcile, serverTime });
+  }
+  const records = await store.listBatches();
   const stats = { batches: emptyCounts(), candidates: emptyCounts(), filteredTotal: 0 };
   const requested = new Set(reconcile);
   const reconciled: NonNullable<AdminObservationQueueResponse["reconciled"]> = {};
@@ -63,11 +43,17 @@ export async function pageObservationReviews(filters: AdminQueueFilters, selecti
       ? { status: record.review.status, reason: record.review.reason, published: Boolean(record.review.publication) }
       : { status: "pending" };
     if (status !== filters.status || (included.size && !included.has(batchId) && !selected.has(batchId))) continue;
-    let cached: ReturnType<typeof candidateDetails> | undefined;
+    let cached: Pick<AdminObservationBatch, "display" | "zeroSecretCheck"> | undefined;
     batches.push({
       batchId, generatedAt: record.metadata.generatedAt, source: record.metadata.source,
       status, summary: record.summary, review: record.review && { reviewedAt: record.review.reviewedAt, reason: record.review.reason },
-      details: () => cached ??= candidateDetails(record.entries),
+      details: () => {
+        if (!cached) {
+          const { display, zeroSecretCheck } = buildObservationQueueIndex(record.entries);
+          cached = { display, zeroSecretCheck };
+        }
+        return cached;
+      },
     });
   }
   const matches = filterObservationQueue(batches, filters, serverTime);

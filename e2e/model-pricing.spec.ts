@@ -629,7 +629,14 @@ test("model catalog and comparison routes render published fixture observations"
   await page.screenshot({ path: join(phase3, "model-comparison-empty-price-fields.png"), fullPage: true, animations: "disabled" });
   await page.goto("/en/models/not-directly-comparable");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Non-comparable token price");
-  await expect(page.getByText(/different billing units/i)).toBeVisible();
+  const singleSiteNotice = page.getByText("Only one published site currently lists this model.");
+  const nonComparableNotice = page.getByText(/different billing units/i);
+  await expect(singleSiteNotice).toBeVisible();
+  await expect(nonComparableNotice).toBeVisible();
+  for (const notice of [singleSiteNotice, nonComparableNotice]) {
+    await expect(notice).toHaveClass(/\bborder\b/);
+    await expect(notice).not.toHaveClass(/border-l/);
+  }
   await page.screenshot({ path: join(phase3, "model-comparison-non-comparable.png"), fullPage: true, animations: "disabled" });
   await page.goto("/en/models/aging-observation");
   await expect(page.getByText(">30d")).toBeVisible();
@@ -637,7 +644,10 @@ test("model catalog and comparison routes render published fixture observations"
   await page.screenshot({ path: join(phase3, "model-comparison-aging.png"), fullPage: true, animations: "disabled" });
   await page.goto("/en/models/outdated-observation");
   await expect(page.getByText("Outdated (>90d)")).toBeVisible();
-  await expect(page.getByText(/All comparable observations are over 90 days old/)).toBeVisible();
+  const outdatedNotice = page.getByText(/All comparable observations are over 90 days old/);
+  await expect(outdatedNotice).toBeVisible();
+  await expect(outdatedNotice).toHaveClass(/\bborder\b/);
+  await expect(outdatedNotice).not.toHaveClass(/border-l/);
   await page.screenshot({ path: join(phase3, "model-comparison-outdated.png"), fullPage: true, animations: "disabled" });
 
   await page.goto("/en/models/mixed-currency-model");

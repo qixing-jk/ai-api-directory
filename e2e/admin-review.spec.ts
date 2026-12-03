@@ -135,7 +135,14 @@ test("captures recovery, validation, dark, and mobile admin states", async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   await mkdir(screenshots, { recursive: true });
   let decisionMode: "conflict" | "failure" | "ok" = "ok";
-  await page.route("**/api/admin/status", (route) => route.fulfill({ json: { configured: true } }));
+  let releaseStatusResponse!: () => void;
+  const statusResponse = new Promise<void>((resolve) => {
+    releaseStatusResponse = resolve;
+  });
+  await page.route("**/api/admin/status", async (route) => {
+    await statusResponse;
+    await route.fulfill({ json: { configured: true } });
+  });
   await page.route("**/api/admin/observations**", async (route) => {
     const request = route.request();
     if (request.method() === "POST") {
@@ -152,15 +159,24 @@ test("captures recovery, validation, dark, and mobile admin states", async ({ pa
     }
   });
   await page.goto("/admin");
+  await expect(page.getByRole("status")).toBeVisible();
+  await expectAccessible(page, "mobile-admin-gate-loading");
+  releaseStatusResponse();
+  const login = page.getByTestId(ids.authForm);
+  const tokenInput = login.getByTestId(ids.tokenInput);
+  const submit = login.getByTestId(ids.authSubmit);
+  await expect(login).toBeVisible();
+  await expect(tokenInput).toBeEditable();
   await expectMobileFit(page);
   await expectAccessible(page, "mobile-admin-gate");
-  await page.getByTestId(ids.tokenInput).fill("wrong-token");
-  await page.getByTestId(ids.authSubmit).click();
-  await expect(page.getByTestId(ids.authError)).toBeVisible();
+  await tokenInput.fill("wrong-token");
+  await submit.click();
+  await expect(login.getByTestId(ids.authError)).toBeVisible();
+  await expect(tokenInput).toBeEditable();
   await expectAccessible(page, "mobile-admin-gate-error");
   await page.screenshot({ path: join(screenshots, "09-401-wrong-password.png"), fullPage: true });
-  await page.getByTestId(ids.tokenInput).fill("valid-token");
-  await page.getByTestId(ids.authSubmit).click();
+  await tokenInput.fill("valid-token");
+  await submit.click();
   await expect(page.getByTestId(ids.batchCard(`${batchId}-unsafe`))).toBeVisible();
   await expectMobileFit(page);
   await expectAccessible(page, "mobile-review-queue");

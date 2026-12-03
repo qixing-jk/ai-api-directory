@@ -1,18 +1,303 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { developmentObservationBatch } from "~/contracts/import/fixtures/development";
+import { readAdminQueueFilters } from "~/contracts/admin/observation-queue";
 import { createPostgresObservationStore } from "./postgres-store";
 
 vi.mock("server-only", () => ({}));
 const clients: PGlite[] = [];
+
+type QueryPlanNode = {
+  "Node Type": string;
+  "Index Name"?: string;
+  "Actual Rows"?: number;
+  Plans?: QueryPlanNode[];
+};
+
+function queryPlanNodes(node: QueryPlanNode): QueryPlanNode[] {
+  return [node, ...(node.Plans ?? []).flatMap(queryPlanNodes)];
+}
 afterEach(async () => {
   for (const client of clients.splice(0)) await client.close();
 });
 
 describe("Postgres observation persistence", () => {
+  it("filters, counts, sorts, paginates and reconciles in the storage query", async () => {
+    const client = new PGlite();
+    clients.push(client);
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: "drizzle" });
+    const store = createPostgresObservationStore(db);
+    const first = {
+      ...structuredClone(developmentObservationBatch),
+      batchId: "27777777-7777-4777-8777-777777777777",
+      generatedAt: "2026-05-28T00:00:00.000Z",
+    };
+    const second = {
+      ...structuredClone(developmentObservationBatch),
+      batchId: "28888888-8888-4888-8888-888888888888",
+      generatedAt: "2026-05-27T00:00:00.000Z",
+    };
+    await store.appendBatch(first);
+    await store.appendBatch(second);
+    await store.decide({
+      batchId: second.batchId,
+      decision: "reject",
+      reason: "Needs another review",
+      reviewer: "test-reviewer",
+      decidedAt: "2026-05-29T00:00:00.000Z",
+      publish: false,
+    });
+    const filters = readAdminQueueFilters(new URLSearchParams(
+      "status=pending&q=Synthetic%20Relay&sort=oldest&page=9&pageSize=1",
+    ));
+    const page = await store.queryQueue!({
+      filters,
+      selection: [first.batchId],
+      only: [],
+      reconcile: [second.batchId],
+      serverTime: "2026-05-30T00:00:00.000Z",
+    });
+    expect(page).toMatchObject({
+      batches: [{ batchId: first.batchId, display: { names: ["Synthetic Relay"] } }],
+      stats: {
+        batches: { pending: 1, approved: 0, rejected: 1 },
+        candidates: { pending: 9, approved: 0, rejected: 9 },
+        filteredTotal: 1,
+      },
+      pagination: { page: 1, totalPages: 1, hasNextPage: false, hasPrevPage: false },
+      matchingSelection: [first.batchId],
+      reconciled: { [second.batchId]: { status: "rejected", published: false } },
+    });
+
+  }, 30000);
+
+  it("backfills queue indexes during migration before the first query", async () => {
+    const client = new PGlite();
+    clients.push(client);
+    for (const migration of [
+      "0000_initial_persistence_boundary.sql",
+      "0001_observation_intake.sql",
+      "0002_observation_review.sql",
+    ]) {
+      const sql = await readFile(`drizzle/${migration}`, "utf8");
+      for (const statement of sql.split("--> statement-breakpoint")) {
+        if (statement.trim()) await client.exec(statement);
+      }
+    }
+    const batchId = "59999999-9999-4999-8999-999999999999";
+    await client.exec(`
+      INSERT INTO observation_batches (batch_id, content_hash, metadata, summary)
+      VALUES (
+        '${batchId}', 'legacy',
+        '{"schemaVersion":"2026-05-26","batchId":"${batchId}","source":"curated_seed","generatedAt":"2026-05-26T00:00:00.000Z","producer":{},"consent":{"state":"not_applicable"}}',
+        '{"siteCandidates":1,"endpointCandidates":0,"modelCandidates":0,"modelRouteCandidates":0,"priceCandidates":0,"capabilityCandidates":0,"riskReviewItems":0,"verificationProbeEvidence":0,"cliSupportEvidence":0,"evidenceRecords":1,"publicProjectionRecords":0}'
+      );
+      INSERT INTO observation_candidates (batch_id, ordinal, kind, payload) VALUES (
+        '${batchId}', 0, 'site',
+        '{"siteKey":"legacy","displayName":"Legacy Search Fixture","origin":"https://legacy-search.example.com","siteType":"relay","category":"ai_gateway","allApiHub":{"siteType":"relay","supportStatus":"full_account","defaultAuthType":"cookie"},"evidenceLevel":"listed","confidence":55,"observedAt":"2026-05-26T00:00:00.000Z"}'
+      );
+    `);
+    const unsafeBatchId = "59999999-9999-4999-8999-999999999998";
+    await client.exec(`
+      INSERT INTO observation_batches (batch_id, content_hash, metadata, summary)
+      VALUES (
+        '${unsafeBatchId}', 'legacy-unsafe',
+        '{"schemaVersion":"2026-05-26","batchId":"${unsafeBatchId}","source":"curated_seed","generatedAt":"2026-05-26T00:00:00.000Z","producer":{},"consent":{"state":"not_applicable"}}',
+        '{"siteCandidates":1,"endpointCandidates":0,"modelCandidates":0,"modelRouteCandidates":0,"priceCandidates":0,"capabilityCandidates":0,"riskReviewItems":0,"verificationProbeEvidence":0,"cliSupportEvidence":0,"evidenceRecords":1,"publicProjectionRecords":0}'
+      );
+      INSERT INTO observation_candidates (batch_id, ordinal, kind, payload) VALUES (
+        '${unsafeBatchId}', 0, 'site',
+        '{"siteKey":"unsafe","displayName":"Unsafe Legacy Fixture","origin":"https://unsafe-legacy.example.com","siteType":"relay","category":"ai_gateway","apiKey":"Bearer legacy-secret"}'
+      );
+    `);
+    const migration = await readFile(
+      "drizzle/0003_observation_review_queue_index.sql",
+      "utf8",
+    );
+    for (const statement of migration.split("--> statement-breakpoint")) {
+      if (statement.trim()) await client.exec(statement);
+    }
+
+    const nullIndexes = await client.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM observation_batches WHERE queue_display IS NULL",
+    );
+    const store = createPostgresObservationStore(drizzle(client));
+    const result = await store.queryQueue!({
+      filters: readAdminQueueFilters(new URLSearchParams("q=Legacy%20Search")),
+      selection: [],
+      only: [],
+      reconcile: [],
+      serverTime: "2026-05-30T00:00:00.000Z",
+    });
+    expect(nullIndexes.rows[0].count).toBe(0);
+    expect(result.batches).toMatchObject([{
+      batchId,
+      zeroSecretCheck: true,
+      display: { domain: "legacy-search.example.com", names: ["Legacy Search Fixture"] },
+    }]);
+    expect(result.stats.filteredTotal).toBe(1);
+    const unsafe = await store.queryQueue!({
+      filters: readAdminQueueFilters(new URLSearchParams("q=Unsafe%20Legacy")),
+      selection: [],
+      only: [],
+      reconcile: [],
+      serverTime: "2026-05-30T00:00:00.000Z",
+    });
+    expect(unsafe.batches[0]).toMatchObject({ batchId: unsafeBatchId, zeroSecretCheck: false });
+  }, 30000);
+
+  it("benchmarks selective queue reads at 1k and 10k history rows", async () => {
+    const client = new PGlite();
+    clients.push(client);
+    const loggedQueries: { query: string; params: unknown[] }[] = [];
+    const db = drizzle(client, {
+      logger: {
+        logQuery(query, params) {
+          if (query.includes("observation_queue_search_terms")) {
+            loggedQueries.push({ query, params });
+          }
+        },
+      },
+    });
+    await migrate(db, { migrationsFolder: "drizzle" });
+    const store = createPostgresObservationStore(db);
+    await store.appendBatch(developmentObservationBatch);
+    const queryQueue = store.queryQueue!;
+    const filters = readAdminQueueFilters(new URLSearchParams(
+      "status=pending&q=Synthetic%20Relay&pageSize=20",
+    ));
+    const runBatch = async (start: number, end: number) => {
+      await client.exec(`
+        INSERT INTO observation_batches (
+          batch_id, content_hash, metadata, summary, queue_search_fields,
+          queue_zero_secret, queue_display, queue_generated_at
+        )
+        SELECT
+          ('77777777-7777-4777-8777-' || lpad(i::text, 12, '0'))::uuid,
+          'benchmark',
+          jsonb_build_object(
+            'schemaVersion', '2026-05-26',
+            'batchId', ('77777777-7777-4777-8777-' || lpad(i::text, 12, '0')),
+            'source', 'curated_seed',
+            'generatedAt', '2026-05-26T00:00:00.000Z',
+            'producer', '{}',
+            'consent', '{}'
+          ),
+          '{"siteCandidates":0,"endpointCandidates":0,"modelCandidates":0,"modelRouteCandidates":0,"priceCandidates":0,"capabilityCandidates":0,"riskReviewItems":0,"verificationProbeEvidence":0,"cliSupportEvidence":0,"evidenceRecords":0,"publicProjectionRecords":0}'::jsonb,
+          '["benchmark background"]'::jsonb,
+          true,
+          '{"domain":"benchmark.invalid","names":[],"siteTypes":[],"endpoints":[]}'::jsonb,
+          '2026-05-26T00:00:00.000Z'::timestamptz
+        FROM generate_series(${start}, ${end}) AS i
+      `);
+      const firstId = `77777777-7777-4777-8777-${String(start).padStart(12, "0")}`;
+      const lastId = `77777777-7777-4777-8777-${String(end).padStart(12, "0")}`;
+      await client.exec(`
+        INSERT INTO observation_queue_search_terms (batch_id, term)
+        SELECT DISTINCT batch.batch_id, substr(lower(field.value), starts.position, gram.length)
+        FROM observation_batches AS batch
+        CROSS JOIN LATERAL jsonb_array_elements_text(batch.queue_search_fields) AS field(value)
+        CROSS JOIN LATERAL generate_series(1, char_length(field.value)) AS starts(position)
+        CROSS JOIN (VALUES (1), (2), (3)) AS gram(length)
+        WHERE batch.batch_id BETWEEN '${firstId}'::uuid AND '${lastId}'::uuid
+          AND starts.position + gram.length - 1 <= char_length(field.value)
+      `);
+    };
+    const measure = async () => {
+      const durations: number[] = [];
+      for (let run = 0; run < 5; run++) {
+        const startedAt = performance.now();
+        const result = await queryQueue({
+          filters,
+          selection: [],
+          only: [],
+          reconcile: [],
+          serverTime: "2026-05-30T00:00:00.000Z",
+        });
+        durations.push(performance.now() - startedAt);
+        expect(result.batches.map(({ batchId }) => batchId)).toEqual([
+          developmentObservationBatch.batchId,
+        ]);
+      }
+      return durations.sort((a, b) => a - b)[2];
+    };
+    const indexedSearchRows = async () => {
+      await client.exec("ANALYZE observation_queue_search_terms");
+      loggedQueries.length = 0;
+      const result = await queryQueue({
+        filters,
+        selection: [],
+        only: [],
+        reconcile: [],
+        serverTime: "2026-05-30T00:00:00.000Z",
+      });
+      expect(result.batches.map(({ batchId }) => batchId)).toEqual([
+        developmentObservationBatch.batchId,
+      ]);
+      const searchQuery = loggedQueries.findLast(({ query }) =>
+        query.includes("observation_queue_search_terms"),
+      );
+      expect(searchQuery).toBeDefined();
+      const planResult = await client.query<{ "QUERY PLAN": { Plan: QueryPlanNode }[] }>(`
+        EXPLAIN (ANALYZE, FORMAT JSON) ${searchQuery!.query}
+      `, searchQuery!.params as string[]);
+      const nodes = queryPlanNodes(planResult.rows[0]["QUERY PLAN"][0].Plan);
+      const indexScan = nodes.find(({ "Index Name": indexName }) =>
+        indexName === "observation_queue_search_terms_term_batch_idx",
+      );
+      expect(indexScan).toBeDefined();
+      return indexScan!["Actual Rows"] ?? 0;
+    };
+
+    await runBatch(1, 1_000);
+    const searchRowsAtOneThousand = await indexedSearchRows();
+    const oneThousandRowsMs = await measure();
+    await runBatch(1_001, 10_000);
+    const searchRowsAtTenThousand = await indexedSearchRows();
+    const tenThousandRowsMs = await measure();
+    expect(searchRowsAtTenThousand).toBeLessThanOrEqual(searchRowsAtOneThousand + 1);
+    expect(oneThousandRowsMs).toBeLessThan(60);
+    expect(tenThousandRowsMs).toBeLessThan(120);
+    expect(tenThousandRowsMs).toBeLessThanOrEqual(oneThousandRowsMs * 4 + 25);
+    process.stdout.write(`QUEUE_BENCH rows=1000 median_ms=${oneThousandRowsMs.toFixed(2)} rows=10000 median_ms=${tenThousandRowsMs.toFixed(2)}\n`);
+  }, 60000);
+
+  it("rolls back the queue projection and indexes while retaining prior observation tables", async () => {
+    const client = new PGlite();
+    clients.push(client);
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: "drizzle" });
+    await client.exec(await readFile(
+      "drizzle/rollback/0003_observation_review_queue_index.sql",
+      "utf8",
+    ));
+    const queueTables = await client.query<{ table_name: string }>(`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_name IN (
+        'observation_queue_stats', 'observation_queue_search_terms'
+      )
+    `);
+    const queueColumns = await client.query<{ column_name: string }>(`
+      SELECT column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'observation_batches'
+        AND column_name LIKE 'queue_%'
+    `);
+    const retainedTables = await client.query<{ table_name: string }>(`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_name IN (
+        'observation_batches', 'observation_candidates'
+      )
+    `);
+    expect(queueTables.rows).toEqual([]);
+    expect(queueColumns.rows).toEqual([]);
+    expect(retainedTables.rows).toHaveLength(2);
+  }, 30000);
+
   it("migrates and commits candidate batches atomically with retry deduplication", async () => {
     const client = new PGlite();
     clients.push(client);

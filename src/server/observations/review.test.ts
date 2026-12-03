@@ -34,3 +34,52 @@ it("reads candidate details only for the requested page when batch metadata dete
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+it("does not reread local batch history when the review queue changes pages", async () => {
+  const { createLocalObservationStore } = await import("./local-store");
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const directory = await mkdtemp(join(tmpdir(), "review-page-cache-"));
+  try {
+    const store = createLocalObservationStore(directory);
+    const older = structuredClone(developmentObservationBatch);
+    older.batchId = "94c8577a-1464-4363-a6da-000000000001";
+    older.generatedAt = "2026-01-01T00:00:00Z";
+    await store.appendBatch(older);
+    await store.appendBatch(developmentObservationBatch);
+    vi.mocked(observationStore).mockReturnValue(store);
+
+    const firstRead = await store.listBatches();
+    const secondRead = await store.listBatches();
+
+    expect(secondRead).toBe(firstRead);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it("refreshes the cached local queue after intake and review decisions", async () => {
+  const { createLocalObservationStore } = await import("./local-store");
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const directory = await mkdtemp(join(tmpdir(), "review-page-invalidate-"));
+  try {
+    const store = createLocalObservationStore(directory);
+    expect(await store.listBatches()).toEqual([]);
+    await store.appendBatch(developmentObservationBatch);
+    expect(await store.listBatches()).toHaveLength(1);
+    await store.decide({
+      batchId: developmentObservationBatch.batchId,
+      decision: "reject",
+      reason: "Not ready for publication",
+      reviewer: "test-reviewer",
+      decidedAt: "2026-12-03T00:00:00Z",
+      publish: false,
+    });
+    expect((await store.listBatches())[0].review?.status).toBe("rejected");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

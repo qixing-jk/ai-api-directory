@@ -19,6 +19,7 @@ import type {
   ObservationReview,
   ObservationReviewCommand,
 } from "~/domain/observation/review";
+import type { AdminObservationQueueResponse, AdminQueueFilters } from "~/contracts/admin/observation-queue";
 
 export type ObservationStorage = "local_development" | "postgres";
 export type ObservationReceipt = {
@@ -46,6 +47,13 @@ export type ObservationStore = {
   ) => Promise<ObservationReceipt>;
   readCounts: () => Promise<ObservationCounts>;
   listBatches: () => Promise<readonly ObservationBatchRecord[]>;
+  queryQueue?: (input: {
+    filters: AdminQueueFilters;
+    selection: string[];
+    only: string[];
+    reconcile: string[];
+    serverTime: string;
+  }) => Promise<AdminObservationQueueResponse>;
   decide: (command: ObservationReviewCommand) => Promise<ObservationReview>;
   readPublishedDirectory: () => Promise<readonly DirectoryProjectionRecord[]>;
 };

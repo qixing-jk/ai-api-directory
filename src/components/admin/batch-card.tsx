@@ -28,7 +28,7 @@ export function BatchCard({ batch, selected, selectionDisabled, busy, locked, fa
   const pending = status === "pending";
   const source = adminQueueSources.find((source) => source === batch.source);
   return <article data-testid={ids.batchCard(batchId)}
-    className={`flex min-w-0 rounded-xl border bg-surface ${selected ? "border-l-2 border-l-brand" : ""} ${safe ? "" : "border-danger/30"}`}>
+    className={`flex min-w-0 rounded-xl border bg-surface ${selected ? "bg-brand/5 ring-1 ring-inset ring-brand/80" : ""} ${safe ? "" : "border-danger/30"}`}>
     {pending && <div className="pt-1 sm:pt-2">
       <SelectionCheckbox checked={selected} data-testid={ids.batchCheckbox(batchId)} disabled={selectionDisabled}
         aria-label={t("selection.checkboxLabel", { domain })} aria-describedby={complianceId} onToggle={onToggle} />
