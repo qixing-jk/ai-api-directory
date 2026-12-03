@@ -8,6 +8,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { ObservationBatchInput } from "~/contracts/import/observation";
+import type { ObservationReview } from "~/domain/observation/review";
 import type {
   ObservationCandidateEntry,
   ObservationCandidateAppendSummary,
@@ -23,6 +24,7 @@ export const observationBatches = pgTable("observation_batches", {
   summary: jsonb("summary")
     .$type<ObservationCandidateAppendSummary>()
     .notNull(),
+  review: jsonb("review").$type<ObservationReview>(),
   receivedAt: timestamp("received_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

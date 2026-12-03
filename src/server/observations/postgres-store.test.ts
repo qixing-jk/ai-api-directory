@@ -67,4 +67,88 @@ describe("Postgres observation persistence", () => {
       evidenceRecords: 0,
     });
   }, 30000);
+
+  it("commits approval with the published projection and rolls both back on a failed rebuild", async () => {
+    const client = new PGlite();
+    clients.push(client);
+    const db = drizzle(client);
+    await migrate(db, { migrationsFolder: "drizzle" });
+    const store = createPostgresObservationStore(db);
+    const observedAt = "2026-12-01T00:00:00.000Z";
+    const firstId = "e29f12c6-c40f-4db3-8d5a-4695c289d928";
+    const secondId = "efd2b04c-8bf5-4ac1-8cce-63986209b32e";
+    for (const [batchId, slug, domain, endpoint] of [
+      [firstId, "cerebras", "cerebras.ai", "api.cerebras.ai"],
+      [secondId, "mistral", "mistral.ai", "api.mistral.ai"],
+    ]) {
+      await store.appendBatch({
+        ...developmentObservationBatch,
+        batchId,
+        observations: [
+          {
+            kind: "site",
+            siteKey: slug,
+            displayName: slug,
+            origin: `https://${domain}`,
+            siteType: "model_provider",
+            category: "model_access",
+            observedAt,
+          },
+          {
+            kind: "endpoint",
+            siteKey: slug,
+            endpointKey: `${slug}-api`,
+            origin: `https://${endpoint}/v1`,
+            endpointKind: "api",
+            observedAt,
+          },
+        ],
+      });
+    }
+    const command = {
+      batchId: firstId,
+      decision: "approve",
+      reason: "Verified public facts",
+      reviewer: "test-reviewer",
+      decidedAt: "2026-12-02T00:00:00.000Z",
+      publish: true,
+    } as const;
+    const first = await store.decide(command);
+    const freshStore = createPostgresObservationStore(db);
+    expect(
+      await freshStore.decide({
+        ...command,
+        decidedAt: "2026-12-03T00:00:00.000Z",
+      }),
+    ).toEqual(first);
+    expect(await freshStore.readPublishedDirectory()).toMatchObject([
+      { site: { slug: "cerebras", apiBaseUrl: "https://api.cerebras.ai/v1" } },
+    ]);
+    await client.exec(
+      "ALTER TABLE published_projection_records ADD CONSTRAINT simulate_projection_write_failure CHECK (source_checkpoint_version <= 1)",
+    );
+    await expect(
+      store.decide({ ...command, batchId: secondId }),
+    ).rejects.toThrow();
+    expect(
+      (await freshStore.listBatches()).find(
+        ({ metadata }) => metadata.batchId === secondId,
+      )?.review,
+    ).toBeNull();
+    expect(await freshStore.readPublishedDirectory()).toMatchObject([
+      { site: { slug: "cerebras" } },
+    ]);
+    await client.exec(
+      "ALTER TABLE published_projection_records DROP CONSTRAINT simulate_projection_write_failure",
+    );
+    expect(await store.decide({ ...command, batchId: secondId })).toMatchObject(
+      {
+        status: "approved",
+        publication: { reviewer: "test-reviewer" },
+      },
+    );
+    expect(
+      (await freshStore.readPublishedDirectory()).map(({ site }) => site.slug),
+    ).toEqual(["cerebras", "mistral"]);
+  }, 30000);
 });

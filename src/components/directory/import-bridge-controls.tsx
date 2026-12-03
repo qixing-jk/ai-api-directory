@@ -2,7 +2,6 @@
 
 import {
   ArrowUpRight,
-  Ban,
   Check,
   CircleAlert,
   Info,
@@ -38,7 +37,7 @@ export function ImportBridgeControls({
     ? LoaderCircle
     : {
         opened: Check,
-        disabled: Ban,
+        disabled: Info,
         rejected: CircleAlert,
         unavailable: CircleAlert,
         ready: Info,
@@ -64,7 +63,7 @@ export function ImportBridgeControls({
         role="status"
         data-testid={ids.bridgeStatus}
         data-state={state}
-        className="directory-bridge-status flex gap-2 rounded-lg border bg-surface-muted/50 p-3 text-xs leading-5 text-muted-foreground transition-colors duration-200 data-[state=opened]:border-success/25 data-[state=opened]:bg-success/8 data-[state=opened]:text-success data-[state=rejected]:border-danger/25 data-[state=rejected]:text-danger"
+        className="directory-bridge-status flex gap-2 rounded-lg border bg-surface-muted/50 p-3 text-xs leading-5 text-muted-foreground transition-colors duration-200 data-[state=opened]:border-success/25 data-[state=opened]:bg-success/8 data-[state=opened]:text-success data-[state=rejected]:border-danger/25 data-[state=rejected]:text-danger data-[state=disabled]:border-border data-[state=disabled]:bg-surface-muted/65 data-[state=disabled]:text-muted-foreground"
       >
         <StatusIcon
           className={`mt-0.5 size-3.5 shrink-0 ${busy ? "motion-safe:animate-spin" : ""}`}
@@ -72,17 +71,19 @@ export function ImportBridgeControls({
         />
         {t(`bridgeStates.${state}`)}
       </p>
-      <Button
-        data-testid={ids.checkBridge}
-        type="button"
-        variant="outline"
-        className="w-full"
-        disabled={busy}
-        onClick={onCheck}
-      >
-        <RefreshCw aria-hidden="true" />
-        {t("checkBridge")}
-      </Button>
+      {state !== "disabled" && (
+        <Button
+          data-testid={ids.checkBridge}
+          type="button"
+          variant="outline"
+          className="w-full"
+          disabled={busy}
+          onClick={onCheck}
+        >
+          <RefreshCw aria-hidden="true" />
+          {t("checkBridge")}
+        </Button>
+      )}
       {(state === "unavailable" || state === "rejected") && (
         <div
           data-testid={ids.installGuide}

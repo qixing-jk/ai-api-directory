@@ -10,27 +10,110 @@ import {
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import {
+  ObservationBatchNotFoundError,
+  resolveObservationReview,
+  type ObservationReview,
+} from "~/domain/observation/review";
+import { mapDirectoryProjectionPayload } from "~/server/db/mappers/public-projection";
+import {
+  emptyDirectoryProjection,
+  rebuildDirectoryProjection,
+  type DirectoryProjectionSnapshot,
+} from "./publication";
+import {
   createObservationCandidateAppender,
   createObservationCandidateWriteSource,
   type ObservationCandidateEntry,
-  type ObservationCandidateAppendSummary,
 } from "~/server/db/repositories/observation-candidates";
 import {
   candidateCount,
   ObservationBatchConflictError,
   prepareObservationBatch,
+  type ObservationBatchRecord,
   type ObservationStore,
 } from "./store";
+
+type StoredBatch = Omit<ObservationBatchRecord, "review"> & {
+  contentHash: string;
+};
+
+async function listFiles(directory: string): Promise<string[]> {
+  try {
+    return await readdir(directory);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return [];
+  }
+}
+
+async function readJsonFile<T>(path: string): Promise<T> {
+  return JSON.parse(await readFile(path, "utf8"));
+}
+
+function isMissingFile(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException).code === "ENOENT";
+}
+
+async function writeNewJson(
+  directory: string,
+  file: string,
+  value: unknown,
+): Promise<boolean> {
+  await mkdir(directory, { recursive: true });
+  const temporary = join(directory, `${randomUUID()}.tmp`);
+  try {
+    await writeFile(temporary, JSON.stringify(value), {
+      encoding: "utf8",
+      flag: "wx",
+      mode: 0o600,
+    });
+    try {
+      // Link the complete file atomically without replacing a concurrent winner.
+      await link(temporary, join(directory, file));
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      return false;
+    }
+  } finally {
+    await unlink(temporary).catch((error: NodeJS.ErrnoException) => {
+      if (!isMissingFile(error)) throw error;
+    });
+  }
+}
+
+type ReviewEvent = {
+  batchId: string;
+  review: ObservationReview;
+  projection?: DirectoryProjectionSnapshot;
+};
+
+async function readReviewHistory(directory: string) {
+  const reviews = new Map<string, ObservationReview>();
+  let projection = emptyDirectoryProjection;
+  // Revision numbers are gap-free. Readers can stop at the first missing file.
+  for (let version = 1; ; version++) {
+    try {
+      const event = await readJsonFile<ReviewEvent>(
+        join(directory, `${version}.json`),
+      );
+      reviews.set(event.batchId, event.review);
+      if (event.projection) projection = event.projection;
+    } catch (error) {
+      if (!isMissingFile(error)) throw error;
+      return { version, reviews, projection };
+    }
+  }
+}
 
 export function createLocalObservationStore(
   directory: string,
 ): ObservationStore {
+  const reviewDirectory = join(directory, "reviews");
   return {
     async appendBatch(batch, options) {
-      const { metadata, contentHash, plan } = prepareObservationBatch(
-        batch,
-        options,
-      );
+      const { metadata, contentHash, legacyContentHash, plan } =
+        prepareObservationBatch(batch, options);
       const entries: ObservationCandidateEntry[] = [];
       const source = createObservationCandidateWriteSource(async (entry) => {
         entries.push(entry);
@@ -38,50 +121,36 @@ export function createLocalObservationStore(
       });
       const summary =
         await createObservationCandidateAppender(source).appendDryRunPlan(plan);
-      await mkdir(directory, { recursive: true });
-      const destination = join(directory, `${metadata.batchId}.json`);
-      const temporary = join(directory, `${randomUUID()}.tmp`);
-      try {
-        await writeFile(
-          temporary,
-          JSON.stringify({ metadata, contentHash, entries, summary }),
-          { encoding: "utf8", flag: "wx", mode: 0o600 },
-        );
-        // Linking a complete file atomically publishes it without replacing a retry.
-        try {
-          await link(temporary, destination);
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-          const previous = JSON.parse(await readFile(destination, "utf8"));
-          if (previous.contentHash !== contentHash)
-            throw new ObservationBatchConflictError();
-          return {
-            status: "duplicate",
-            storage: "local_development",
-            summary: previous.summary,
-          };
-        }
+      const file = `${metadata.batchId}.json`;
+      if (
+        await writeNewJson(directory, file, {
+          metadata,
+          contentHash,
+          entries,
+          summary,
+        })
+      ) {
         return { status: "accepted", storage: "local_development", summary };
-      } finally {
-        await unlink(temporary).catch((error: NodeJS.ErrnoException) => {
-          if (error.code !== "ENOENT") throw error;
-        });
       }
+      const previous = await readJsonFile<StoredBatch>(join(directory, file));
+      if (
+        previous.contentHash !== contentHash &&
+        previous.contentHash !== legacyContentHash
+      )
+        throw new ObservationBatchConflictError();
+      return {
+        status: "duplicate",
+        storage: "local_development",
+        summary: previous.summary,
+      };
     },
     async readCounts() {
-      let files: string[];
-      try {
-        files = await readdir(directory);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-        files = [];
-      }
+      const files = await listFiles(directory);
       let batches = 0;
       let candidates = 0;
       let evidenceRecords = 0;
       for (const file of files.filter((name) => name.endsWith(".json"))) {
-        const record: { summary: ObservationCandidateAppendSummary } =
-          JSON.parse(await readFile(join(directory, file), "utf8"));
+        const record = await readJsonFile<StoredBatch>(join(directory, file));
         batches++;
         candidates += candidateCount(record.summary);
         evidenceRecords += record.summary.evidenceRecords;
@@ -92,6 +161,60 @@ export function createLocalObservationStore(
         candidates,
         evidenceRecords,
       };
+    },
+    async listBatches() {
+      const batches = (await listFiles(directory)).filter((name) =>
+        name.endsWith(".json"),
+      );
+      const { reviews } = await readReviewHistory(reviewDirectory);
+      return Promise.all(
+        batches.map(async (name) => {
+          const { metadata, summary, entries } =
+            await readJsonFile<StoredBatch>(join(directory, name));
+          return {
+            metadata,
+            summary,
+            entries,
+            review: reviews.get(metadata.batchId) ?? null,
+          };
+        }),
+      );
+    },
+    async decide(command) {
+      let batch: StoredBatch;
+      try {
+        batch = await readJsonFile<StoredBatch>(
+          join(directory, `${command.batchId}.json`),
+        );
+      } catch (error) {
+        if (isMissingFile(error)) throw new ObservationBatchNotFoundError();
+        throw error;
+      }
+      while (true) {
+        const { version, reviews, projection } =
+          await readReviewHistory(reviewDirectory);
+        const { batchId } = batch.metadata;
+        const previous = reviews.get(batchId) ?? null;
+        const review = resolveObservationReview(previous, command);
+        if (review === previous) return review;
+        const event: ReviewEvent = { batchId, review };
+        if (review.publication && !previous?.publication) {
+          event.projection = rebuildDirectoryProjection(
+            batchId,
+            batch.entries,
+            projection,
+            review.publication.publishedAt,
+          );
+        }
+        if (await writeNewJson(reviewDirectory, `${version}.json`, event)) {
+          return review;
+        }
+      }
+    },
+    async readPublishedDirectory() {
+      const { projection } = await readReviewHistory(reviewDirectory);
+      return mapDirectoryProjectionPayload({ records: projection.records })
+        .records;
     },
   };
 }

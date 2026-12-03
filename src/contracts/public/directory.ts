@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { allApiHubAuthTypes, allApiHubSupportStatuses } from "~/domain/directory/all-api-hub";
+import { isSyntheticDirectorySite } from "~/domain/directory/site-policy";
 import { evidenceLevels, type EvidenceLevel } from "~/domain/vocabularies";
 import { publicDirectoryUrlSchema } from "../shared/public-url";
 import {
@@ -52,13 +54,8 @@ export const allApiHubMetadataDtoSchema = z
       .string()
       .max(100)
       .regex(/^[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*$/),
-    supportStatus: z.enum([
-      "full_account",
-      "bookmark_only",
-      "managed_site",
-      "unknown",
-    ]),
-    defaultAuthType: z.enum(["access_token", "cookie", "none"]),
+    supportStatus: z.enum(allApiHubSupportStatuses),
+    defaultAuthType: z.enum(allApiHubAuthTypes),
   })
   .strict();
 
@@ -82,9 +79,7 @@ export const publicDirectorySiteDtoSchema = z
   })
   .strict()
   .refine(
-    (site) =>
-      site.slug !== "synthetic-relay" &&
-      !/^synthetic\s+relay$/i.test(site.name),
+    (site) => !isSyntheticDirectorySite(site.slug, site.name),
     { message: "Development fixtures cannot be published in the directory" },
   );
 

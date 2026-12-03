@@ -138,6 +138,48 @@ declarations, not authenticated identity. Production exposure still needs
 operator-side rate/abuse controls; the application provides request bounds and
 batch idempotency, not a distributed quota or contributor authentication system.
 
+## Review and publish
+
+Configure a server-only `ADMIN_REVIEW_TOKEN` and send it using the
+`Authorization: Bearer <token>` request header. The entry admin shell uses the
+same guard. `ADMIN_REVIEWER_ID` labels decisions made with that credential and
+defaults to `admin-review-token`. Management API requests with a missing
+credential or missing server configuration receive 401. An incorrect bearer
+token receives 403. The API sends uncached responses.
+
+- `GET /api/admin/observations` returns `batches` with their metadata, candidate
+  and evidence entries, and review records. `stats.batches` and
+  `stats.candidates` count `pending`, `approved`, and `rejected`. Generated
+  supporting evidence is listed but excluded from candidate totals.
+- `POST /api/admin/observations/<batchId>/decision` accepts JSON such as
+  `{"decision":"approve","reason":"Confirmed the public URLs","publish":true}`
+  or `{"decision":"reject","reason":"Unable to confirm the service"}`.
+  A decision applies to the entire batch. Omit `publish` to approve privately.
+  Repeat the same approval and reason with `publish: true` to publish later.
+  Repeating a decision preserves the original reviewer and time. Changing its
+  reason or reversing it returns 409. A missing batch returns 404. Ineligible
+  publication returns 422 with the prior review and projection intact.
+
+Publishing requires a public HTTPS origin and an API endpoint for new sites.
+Reviewers verify the public site, endpoint, and any supplied `allApiHub` fields
+against public sources before publishing. The optional `allApiHub` object on
+a site observation uses the public directory vocabulary for `siteType`,
+`supportStatus`, and `defaultAuthType`. Endpoints retain safe public paths.
+Existing candidates that contain only an origin can preserve a published path
+on the same origin. New sites use a bookmark-only default unless Hub metadata
+was supplied. Existing sites retain their established Hub metadata when a
+batch omits it. A changed API URL is unverified. Model, probe, pricing, and risk
+entries remain available in the review record for future public-source and
+aggregation rules.
+
+Migration `0002_observation_review` adds review storage to existing batches.
+Postgres commits the review and directory projection in one transaction. The
+local development store uses numbered, atomic commits under `reviews/` inside
+`OBSERVATION_LOCAL_DIR`. Both stores retain existing intake batches as pending.
+The public API, pages, and sitemap use the validated projection over the
+curated directory. The publication policy rejects reserved hosts and synthetic
+fixtures. The contribution flag controls new intake independently of review.
+
 ## Verification
 
 Run `pnpm validate`. Route tests exercise gate changes, consent/version policy,

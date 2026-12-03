@@ -42,7 +42,7 @@ function webRequestAllowed(flags: DirectoryFeatureFlagsDto): boolean {
 
 export async function fetchBridgeFlags(
   signal: AbortSignal,
-): Promise<DirectoryFeatureFlagsDto | null> {
+): Promise<DirectoryFeatureFlagsDto | null | "unavailable"> {
   const timeout = new AbortController();
   const timer = setTimeout(() => timeout.abort(), 3000);
   try {
@@ -51,15 +51,14 @@ export async function fetchBridgeFlags(
       credentials: "omit",
       signal: AbortSignal.any([signal, timeout.signal]),
     });
-    if (!response.ok) return null;
+    if (!response.ok) return "unavailable";
     const parsed = directoryFeatureFlagsDtoSchema.safeParse(
       await response.json(),
     );
-    return parsed.success && webRequestAllowed(parsed.data)
-      ? parsed.data
-      : null;
+    if (!parsed.success) return null;
+    return webRequestAllowed(parsed.data) ? parsed.data : null;
   } catch {
-    return null;
+    return signal.aborted ? null : "unavailable";
   } finally {
     clearTimeout(timer);
   }
@@ -71,7 +70,7 @@ export async function requestDirectoryImport(
 ): Promise<ImportBridgeState> {
   // Refresh at the action boundary; a previously enabled page cannot bypass a kill switch.
   const flags = await fetchBridgeFlags(signal);
-  if (signal.aborted || !flags) return "disabled";
+  if (signal.aborted || !flags || flags === "unavailable") return "disabled";
   const parsedSite = publicDirectorySiteDtoSchema.safeParse(site);
   if (!parsedSite.success) return "rejected";
   const requestId = crypto.randomUUID();

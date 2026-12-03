@@ -1,8 +1,10 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { publicDirectoryExportDtoSchema } from "~/contracts/public/directory";
 import { GET } from "./route";
 import { createDirectoryGetHandler } from "~/server/directory/http";
+
+vi.mock("server-only", () => ({}));
 
 describe("GET /api/directory", () => {
   it("serves versioned public JSON with path-preserving filtered entries", async () => {
@@ -74,7 +76,7 @@ describe("GET /api/directory", () => {
   ])(
     "returns a bounded JSON error if the published source is unavailable or invalid",
     async (readSource) => {
-      const response = createDirectoryGetHandler(readSource)(
+      const response = await createDirectoryGetHandler(readSource)(
         new Request("https://directory.test/api/directory"),
       );
       expect(response.status).toBe(503);

@@ -21,7 +21,8 @@ export function useDirectoryImport(
       const controller = new AbortController();
       active.current = controller;
       void fetchBridgeFlags(controller.signal).then((flags) => {
-        if (!controller.signal.aborted) setState(flags ? "ready" : "disabled");
+        if (!controller.signal.aborted)
+          setState(flags === "unavailable" ? "unavailable" : flags ? "ready" : "disabled");
       });
     }
     return () => active.current?.abort();
@@ -32,7 +33,8 @@ export function useDirectoryImport(
     active.current = controller;
     setState("checking");
     const flags = await fetchBridgeFlags(controller.signal);
-    if (!controller.signal.aborted) setState(flags ? "ready" : "disabled");
+    if (!controller.signal.aborted)
+      setState(flags === "unavailable" ? "unavailable" : flags ? "ready" : "disabled");
   }
   async function importSite() {
     active.current?.abort();

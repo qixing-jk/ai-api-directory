@@ -1,5 +1,5 @@
 import { Grid2X2Plus } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { AppLink } from "~/components/navigation/app-link";
 import { LocaleSwitcher } from "~/components/shell/locale-switcher";
@@ -7,14 +7,14 @@ import { ThemeToggle } from "~/components/shell/theme-toggle";
 import { Badge } from "~/components/ui/badge";
 import type { LocaleCode } from "~/i18n/locales";
 
-export function PublicShell({
+export async function PublicShell({
   children,
   locale,
 }: {
   children: ReactNode;
   locale: LocaleCode;
 }) {
-  const t = useTranslations("PublicNav");
+  const t = await getTranslations({ locale, namespace: "PublicNav" });
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-md">

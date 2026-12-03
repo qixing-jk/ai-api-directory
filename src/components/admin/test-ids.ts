@@ -1,0 +1,18 @@
+export const adminTestIds = {
+  authForm: "admin-auth-form",
+  tokenInput: "admin-token-input",
+  authSubmit: "admin-auth-submit",
+  authError: "admin-auth-error",
+  unconfiguredBanner: "admin-unconfigured",
+  tabPending: "admin-tab-pending",
+  tabApproved: "admin-tab-approved",
+  tabRejected: "admin-tab-rejected",
+  refreshQueue: "admin-refresh",
+  batchCard: (id: string) => `admin-batch-${id}`,
+  approveButton: (id: string) => `admin-approve-${id}`,
+  rejectButton: (id: string) => `admin-reject-${id}`,
+  rejectReasonInput: "admin-reject-reason",
+  rejectConfirm: "admin-reject-confirm",
+  endpointCopy: (id: string) => `admin-endpoint-copy-${id}`,
+  sessionExpiredBanner: "admin-session-expired",
+} as const;

@@ -15,6 +15,13 @@
       "when": 1796135227754,
       "tag": "0001_observation_intake",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796142659996,
+      "tag": "0002_observation_review",
+      "breakpoints": true
     }
   ]
 }

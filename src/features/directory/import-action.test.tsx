@@ -147,7 +147,10 @@ describe("directory extension import action", () => {
       await mount();
       expect(screen.getByTestId(ids.bridgeImport)).toBeDisabled();
       expect(post).not.toHaveBeenCalled();
-      expect(screen.getByTestId(ids.checkBridge)).toBeEnabled();
+      expect(screen.queryByTestId(ids.checkBridge)).not.toBeInTheDocument();
+      expect(screen.getByTestId(ids.bridgeStatus)).toHaveTextContent(
+        "Web one-click import is not yet open. You can still copy or download the site JSON below to import offline in All API Hub.",
+      );
       expect(screen.queryByTestId(ids.installGuide)).not.toBeInTheDocument();
       expect(screen.getByTestId(ids.advanced)).toHaveAttribute(
         "aria-expanded",
@@ -211,7 +214,11 @@ describe("directory extension import action", () => {
       new Error("internal network details"),
     );
     await mount();
-    expect(screen.getByTestId(ids.bridgeImport)).toBeDisabled();
+    expect(screen.getByTestId(ids.bridgeImport)).toBeEnabled();
+    expect(screen.getByTestId(ids.bridgeStatus)).toHaveAttribute(
+      "data-state",
+      "unavailable",
+    );
     expect(
       screen.queryByText("internal network details"),
     ).not.toBeInTheDocument();

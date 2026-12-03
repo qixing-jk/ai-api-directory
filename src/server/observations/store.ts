@@ -4,9 +4,21 @@ import {
   createObservationBatchSchema,
   type ObservationBatchInput,
 } from "~/contracts/import/observation";
-import type { ObservationGovernanceOptions } from "~/domain/observation/policy";
+import {
+  normalizeObservationOrigin,
+  observationKind,
+  type ObservationGovernanceOptions,
+} from "~/domain/observation/policy";
 import { mapObservationBatchToDryRunImportPlan } from "~/server/db/mappers/observation-intake";
-import type { ObservationCandidateAppendSummary } from "~/server/db/repositories/observation-candidates";
+import type { DirectoryProjectionRecord } from "~/server/db/mappers/public-projection";
+import type {
+  ObservationCandidateAppendSummary,
+  ObservationCandidateEntry,
+} from "~/domain/observation/candidates";
+import type {
+  ObservationReview,
+  ObservationReviewCommand,
+} from "~/domain/observation/review";
 
 export type ObservationStorage = "local_development" | "postgres";
 export type ObservationReceipt = {
@@ -20,18 +32,32 @@ export type ObservationCounts = {
   readonly candidates: number;
   readonly evidenceRecords: number;
 };
+export type ObservationBatchRecord = {
+  readonly metadata: Omit<ObservationBatchInput, "observations">;
+  readonly summary: ObservationCandidateAppendSummary;
+  readonly entries: readonly ObservationCandidateEntry[];
+  readonly review: ObservationReview | null;
+};
+
 export type ObservationStore = {
   appendBatch: (
     batch: ObservationBatchInput,
     options?: ObservationGovernanceOptions,
   ) => Promise<ObservationReceipt>;
   readCounts: () => Promise<ObservationCounts>;
+  listBatches: () => Promise<readonly ObservationBatchRecord[]>;
+  decide: (command: ObservationReviewCommand) => Promise<ObservationReview>;
+  readPublishedDirectory: () => Promise<readonly DirectoryProjectionRecord[]>;
 };
 
 export class ObservationBatchConflictError extends Error {
   constructor() {
     super("Observation batch ID already has different content");
   }
+}
+
+function hashBatch(batch: ObservationBatchInput): string {
+  return createHash("sha256").update(JSON.stringify(batch)).digest("hex");
 }
 
 export function prepareObservationBatch(
@@ -49,9 +75,19 @@ export function prepareObservationBatch(
   };
   return {
     metadata,
-    contentHash: createHash("sha256")
-      .update(JSON.stringify(batch))
-      .digest("hex"),
+    contentHash: `v2:${hashBatch(batch)}`,
+    // Pre-review intake stored endpoint origins without paths and used unprefixed hashes.
+    legacyContentHash: hashBatch({
+      ...batch,
+      observations: batch.observations.map((observation) =>
+        observation.kind === observationKind.endpoint
+          ? {
+              ...observation,
+              origin: normalizeObservationOrigin(observation.origin),
+            }
+          : observation,
+      ),
+    }),
     plan: mapObservationBatchToDryRunImportPlan(batch, options),
   };
 }

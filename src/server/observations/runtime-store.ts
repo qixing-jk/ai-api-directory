@@ -7,6 +7,17 @@ import type { ObservationStore } from "./store";
 // One pool per Node worker. A configured but failing DB never falls back to disk.
 let postgresStore: { databaseUrl: string; store: ObservationStore } | undefined;
 
+export async function readPublishedObservationDirectory() {
+  // The curated directory can deploy without enabling observation storage.
+  if (
+    !process.env.DATABASE_URL &&
+    process.env.NODE_ENV === "production" &&
+    (process.env.OBSERVATION_STORE ?? "auto") === "auto"
+  )
+    return [];
+  return observationStore().readPublishedDirectory();
+}
+
 export function observationStore(): ObservationStore {
   const mode = process.env.OBSERVATION_STORE ?? "auto";
   const databaseUrl = process.env.DATABASE_URL;

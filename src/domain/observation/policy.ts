@@ -1,3 +1,4 @@
+import { allApiHubAuthTypes } from "../directory/all-api-hub";
 import { DomainPolicyError, domainPolicyErrorCode } from "../errors";
 import {
   normalizePublicSourceUrl,
@@ -179,7 +180,20 @@ export function findSensitiveObservationField(
 
   for (const [key, value] of Object.entries(input)) {
     const currentPath = [...path, key];
-    if (isSensitiveObservationKey(key)) {
+    // Adapter auth labels are public enum values. Other cookie text remains sensitive.
+    if (
+      path.length === 3 && path[0] === "observations" && path[2] === "allApiHub" &&
+      key === "defaultAuthType" && allApiHubAuthTypes.some((type) => type === value)
+    ) continue;
+    // A sensitive-looking key is evidence of a secret when it stores text or
+    // structured data, while scalar derived facts such as token-price flags
+    // cannot contain credential material.
+    if (
+      isSensitiveObservationKey(key) &&
+      typeof value !== "boolean" &&
+      typeof value !== "number" &&
+      value !== null
+    ) {
       return joinPath(currentPath);
     }
 

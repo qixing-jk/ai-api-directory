@@ -6,6 +6,7 @@ import {
 import {
   computeObservationConfidence,
   deriveObservationEvidenceLevel,
+  normalizeObservationOrigin,
   observationKind,
   type ObservationKind,
   type ObservationSource,
@@ -142,6 +143,7 @@ export function mapObservationBatchToDryRunImportPlan(
           origin: observation.origin,
           siteType: observation.siteType,
           category: observation.category,
+          ...(observation.allApiHub && { allApiHub: observation.allApiHub }),
           evidenceLevel: level,
           confidence,
           observedAt: observation.observedAt,
@@ -157,11 +159,13 @@ export function mapObservationBatchToDryRunImportPlan(
         );
         break;
 
-      case observationKind.endpoint:
+      case observationKind.endpoint: {
+        const origin = normalizeObservationOrigin(observation.origin);
         endpointCandidates.push({
           siteKey: observation.siteKey,
           endpointKey: observation.endpointKey,
-          origin: observation.origin,
+          origin,
+          ...(origin !== observation.origin && { publicUrl: observation.origin }),
           endpointKind: observation.endpointKind,
           evidenceLevel: level,
           confidence,
@@ -177,6 +181,7 @@ export function mapObservationBatchToDryRunImportPlan(
           ),
         );
         break;
+      }
 
       case observationKind.model:
         modelCandidates.push({

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { directoryTestIds as ids } from "../src/components/directory/test-ids";
 import { shellTestIds } from "../src/components/shell/test-ids";
 
@@ -78,18 +80,30 @@ test("locale switching preserves the site detail route", async ({ page }) => {
 test("bridge defaults closed while offline JSON remains available", async ({
   page,
 }) => {
+  const screenshots = join(process.cwd(), "playwright-report", "phase2-admin");
+  await mkdir(screenshots, { recursive: true });
   await page.goto("/en/sites/openai");
+  await expect(page.getByText("Public registry", { exact: true })).toBeVisible();
   await expect(page.getByTestId(ids.bridgeImport)).toBeDisabled();
   await expect(page.getByTestId(ids.bridgeStatus)).toHaveAttribute(
     "data-state",
     "disabled",
   );
+  await expect(page.getByTestId(ids.bridgeStatus)).toHaveText(
+    "Web one-click import is not yet open. You can still copy or download the site JSON below to import offline in All API Hub.",
+  );
+  await expect(page.getByTestId(ids.checkBridge)).toHaveCount(0);
   await expect(page.getByTestId(ids.installGuide)).toHaveCount(0);
   await expect(page.getByTestId(ids.advanced)).toHaveAttribute(
     "aria-expanded",
     "true",
   );
   await expect(page.getByTestId(ids.downloadJson)).toBeVisible();
+  await page.screenshot({ path: join(screenshots, "04-public-disabled.png"), fullPage: true, animations: "disabled" });
+  await page.goto("/zh-cn/sites/openai");
+  await expect(page.getByTestId(ids.bridgeStatus)).toHaveText(
+    "网页一键导入功能暂未开放。您仍可在下方复制或下载站点 JSON，在 All API Hub 中完成离线导入。",
+  );
 });
 
 for (const responds of [true, false]) {

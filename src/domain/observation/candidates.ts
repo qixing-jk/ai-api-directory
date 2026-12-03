@@ -1,4 +1,5 @@
 import type { EvidenceLevel } from "../vocabularies";
+import type { AllApiHubMetadata } from "../directory/all-api-hub";
 import type { ObservationSource, ProbeStatus } from "./policy";
 
 export type DryRunEvidenceRecord = {
@@ -18,6 +19,7 @@ export type SiteCandidateWriteInput = {
   readonly origin: string;
   readonly siteType: string;
   readonly category: string;
+  readonly allApiHub?: AllApiHubMetadata;
   readonly evidenceLevel: EvidenceLevel;
   readonly confidence: number;
   readonly observedAt: string;
@@ -28,6 +30,7 @@ export type EndpointCandidateWriteInput = {
   readonly endpointKey: string;
   readonly origin: string;
   readonly endpointKind: string;
+  readonly publicUrl?: string;
   readonly evidenceLevel: EvidenceLevel;
   readonly confidence: number;
   readonly observedAt: string;

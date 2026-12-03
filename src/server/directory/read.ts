@@ -57,18 +57,3 @@ export function readPublicDirectory(
     ),
   };
 }
-
-export function readPublicDirectorySources(slug: string): string[] {
-  // The reader validates the published snapshot before exposing selected public evidence.
-  if (!readPublicDirectory().sites.some((site) => site.slug === slug))
-    return [];
-  return z
-    .array(sourceRecordSchema)
-    .parse(curatedDirectoryRecords)
-    .filter(
-      (record) =>
-        record.publicationStatus === "published" &&
-        (record.site as { slug: string }).slug === slug,
-    )
-    .flatMap((record) => record.sources);
-}
