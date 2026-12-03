@@ -6,7 +6,8 @@ import { LocaleSwitcher } from "~/components/shell/locale-switcher";
 import { shellTestIds } from "~/components/shell/test-ids";
 
 vi.mock("next-intl", () => ({
-  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
+  useTranslations: (namespace: string) => (key: string) =>
+    `${namespace}.${key}`,
 }));
 
 vi.mock("~/components/navigation/app-link", () => ({
@@ -21,8 +22,9 @@ vi.mock("~/components/navigation/app-link", () => ({
 }));
 
 vi.mock("~/i18n/navigation", () => ({
-  usePathname: () => "/directory",
+  usePathname: () => "/",
 }));
+vi.mock("next/navigation", () => ({ useParams: () => ({}) }));
 
 describe("LocaleSwitcher", () => {
   it("exposes stable selectors for the trigger and locale options", async () => {
@@ -44,7 +46,9 @@ describe("LocaleSwitcher", () => {
         .getAttribute("aria-current"),
     ).toBe("page");
     expect(
-      screen.getByTestId(shellTestIds.localeMenuOption("en")).getAttribute("href"),
-    ).toBe("/en/directory");
+      screen
+        .getByTestId(shellTestIds.localeMenuOption("en"))
+        .getAttribute("href"),
+    ).toBe("/en/");
   });
 });

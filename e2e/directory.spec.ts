@@ -1,0 +1,293 @@
+import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { directoryTestIds as ids } from "../src/components/directory/test-ids";
+import { shellTestIds } from "../src/components/shell/test-ids";
+
+test("directory renders the eight real services", async ({ page }) => {
+  await page.goto("/zh-cn");
+  await expect(page.getByTestId(ids.row)).toHaveCount(8);
+  await expect(page.getByTestId(ids.detail("openai"))).toHaveAttribute(
+    "href",
+    "/zh-cn/sites/openai",
+  );
+  await expect(page.getByTestId(ids.detail("together-ai"))).toBeVisible();
+  const toolbar = await page.getByRole("tablist").boundingBox();
+  const results = await page.getByTestId(ids.results).boundingBox();
+  expect(results!.y).toBeGreaterThan(toolbar!.y + toolbar!.height);
+  await expect(page.getByTestId(ids.view("grid"))).not.toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+});
+
+test("keyboard search works in both views and comparison copies full endpoints", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/en");
+  const search = page.getByTestId(ids.search);
+  await expect(async () => {
+    await page.keyboard.press("/");
+    expect(
+      await search.evaluate((field) => field === document.activeElement),
+    ).toBe(true);
+  }).toPass({ timeout: 5000 });
+  await search.fill("https://api.groq.com/openai/v1");
+  await search.press("Enter");
+  await expect(page.getByTestId(ids.row)).toHaveCount(1);
+  const table = page.getByRole("table");
+  await page.getByTestId(ids.view("table")).click();
+  await expect(table.getByTestId(ids.detail("groq"))).toBeVisible();
+  await table.getByTestId(ids.copyEndpoint("table-groq")).click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe("https://api.groq.com/openai/v1");
+  await page.reload();
+  await expect(table.getByTestId(ids.row)).toHaveCount(1);
+  await expect(async () => {
+    await page.keyboard.press("Control+k");
+    expect(
+      await search.evaluate((field) => field === document.activeElement),
+    ).toBe(true);
+  }).toPass({ timeout: 5000 });
+  await search.press("Escape");
+  await expect(search).not.toBeFocused();
+  await expect(search).toHaveValue("");
+  await expect(table.getByTestId(ids.row)).toHaveCount(8);
+  await page.getByTestId(ids.view("table")).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByTestId(ids.view("grid"))).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByTestId(ids.row)).toHaveCount(8);
+});
+
+test("locale switching preserves the site detail route", async ({ page }) => {
+  await page.goto("/zh-cn/sites/groq");
+  await page.getByTestId(shellTestIds.localeMenuTrigger).click();
+  await page.getByTestId(shellTestIds.localeMenuOption("en")).click();
+  await expect(page).toHaveURL(/\/en\/sites\/groq$/);
+  await expect(page.getByTestId(ids.endpoint("api"))).toHaveAttribute(
+    "href",
+    "https://api.groq.com/openai/v1",
+  );
+});
+
+test("bridge defaults closed while offline JSON remains available", async ({
+  page,
+}) => {
+  await page.goto("/en/sites/openai");
+  await expect(page.getByTestId(ids.bridgeImport)).toBeDisabled();
+  await expect(page.getByTestId(ids.bridgeStatus)).toHaveAttribute(
+    "data-state",
+    "disabled",
+  );
+  await expect(page.getByTestId(ids.installGuide)).toHaveCount(0);
+  await expect(page.getByTestId(ids.advanced)).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(page.getByTestId(ids.downloadJson)).toBeVisible();
+});
+
+for (const responds of [true, false]) {
+  test(`enabled bridge ${responds ? "opens extension confirmation" : "offers installation on timeout"}`, async ({
+    page,
+  }) => {
+    await page.route("**/api/directory/flags", (route) =>
+      route.fulfill({
+        json: {
+          schemaVersion: "1",
+          updatedAt: new Date().toISOString(),
+          ttlSeconds: 300,
+          minExtensionVersion: "3.0.0",
+          notice: null,
+          directoryImportEnabled: true,
+          directoryWebBridgeEnabled: true,
+          observationContributionEnabled: false,
+        },
+      }),
+    );
+    if (responds)
+      await page.addInitScript(() => {
+        window.addEventListener("message", (event) => {
+          if (
+            event.source === window &&
+            event.origin === location.origin &&
+            event.data?.type === "ALL_API_HUB_DIRECTORY_IMPORT_REQUEST"
+          ) {
+            window.postMessage(
+              {
+                type: "ALL_API_HUB_DIRECTORY_IMPORT_ACK",
+                requestId: event.data.requestId,
+                schemaVersion: "1",
+                extensionVersion: "3.2.0",
+                status: "accepted",
+              },
+              location.origin,
+            );
+          }
+        });
+      });
+    await page.goto("/en/sites/groq");
+    await expect(page.getByTestId(ids.bridgeImport)).toBeEnabled();
+    await page.getByTestId(ids.bridgeImport).click();
+    await expect(page.getByTestId(ids.bridgeStatus)).toHaveAttribute(
+      "data-state",
+      responds ? "opened" : "unavailable",
+    );
+    if (!responds)
+      await expect(page.getByTestId(ids.installGuide)).toBeVisible();
+  });
+}
+
+test("a directory row starts the same bridge flow without leaving the list", async ({
+  page,
+}) => {
+  await page.route("**/api/directory/flags", (route) =>
+    route.fulfill({
+      json: {
+        schemaVersion: "1",
+        updatedAt: new Date().toISOString(),
+        ttlSeconds: 300,
+        minExtensionVersion: null,
+        notice: null,
+        directoryImportEnabled: true,
+        directoryWebBridgeEnabled: true,
+        observationContributionEnabled: false,
+      },
+    }),
+  );
+  await page.goto("/en");
+  await page.getByTestId(ids.import("groq")).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByTestId(ids.bridgeStatus)).toHaveAttribute(
+    "data-state",
+    "unavailable",
+  );
+  await expect(page.getByTestId(ids.copyJson)).toBeHidden();
+  await expect(page).toHaveURL(/\/en$/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page.getByTestId(ids.import("groq"))).toBeFocused();
+});
+
+test("single-site JSON stays collapsed and can be copied and downloaded", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.route("**/api/directory/flags", (route) =>
+    route.fulfill({
+      json: {
+        schemaVersion: "1",
+        updatedAt: new Date().toISOString(),
+        ttlSeconds: 300,
+        minExtensionVersion: null,
+        notice: null,
+        directoryImportEnabled: true,
+        directoryWebBridgeEnabled: true,
+        observationContributionEnabled: false,
+      },
+    }),
+  );
+  await page.goto("/en/sites/groq");
+  await expect(page.getByTestId(ids.bridgeImport)).toBeEnabled();
+  await expect(page.getByTestId(ids.copyJson)).toBeHidden();
+  await page.getByTestId(ids.advanced).click();
+  await page.getByTestId(ids.copyJson).click();
+  const copied = JSON.parse(
+    await page.evaluate(() => navigator.clipboard.readText()),
+  );
+  expect(copied.sites).toHaveLength(1);
+  expect(copied.sites[0].apiBaseUrl).toBe("https://api.groq.com/openai/v1");
+  const downloadEvent = page.waitForEvent("download");
+  await page.getByTestId(ids.downloadJson).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe("all-api-hub-groq.json");
+  expect(JSON.parse(await readFile((await download.path())!, "utf8"))).toEqual(
+    copied,
+  );
+  await page.getByTestId(ids.copyEndpoint("api")).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "https://api.groq.com/openai/v1",
+  );
+});
+
+test("exports the complete directory and navigates to a detail with intact API paths", async ({
+  page,
+}) => {
+  await page.goto("/zh-cn?q=groq");
+  const downloadEvent = page.waitForEvent("download");
+  await page.getByTestId(ids.export).click();
+  const download = await downloadEvent;
+  const exported = JSON.parse(await readFile((await download.path())!, "utf8"));
+  expect(exported.schemaVersion).toBe("1");
+  expect(exported.sites).toHaveLength(8);
+  await page.getByTestId(ids.detail("groq")).click();
+  await expect(page).toHaveURL(/\/zh-cn\/sites\/groq$/);
+  await expect(page.getByTestId(ids.endpoint("api"))).toHaveText(
+    "https://api.groq.com/openai/v1",
+  );
+});
+
+test("filters combine, survive reload and back, and clear from an empty result", async ({
+  page,
+}) => {
+  await page.goto("/en");
+  await page.getByTestId(ids.search).fill("groq.com");
+  await page.getByTestId(ids.search).press("Enter");
+  await page.getByTestId(ids.category).click();
+  await page
+    .getByTestId(ids.filterOption("type", "inference_platform"))
+    .click();
+  await page.getByTestId(ids.hub).click();
+  await page.getByTestId(ids.filterOption("hub", "bookmark_only")).click();
+  await expect(page.getByTestId(ids.row)).toHaveCount(1);
+  await expect(page).toHaveURL(
+    /q=groq.com&type=inference_platform&hub=bookmark_only/,
+  );
+  await page.reload();
+  await expect(page.getByTestId(ids.search)).toHaveValue("groq.com");
+  await page.getByTestId(ids.search).fill("no-such-service");
+  await page.getByTestId(ids.apply).click();
+  await expect(page.getByTestId(ids.empty)).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId(ids.row)).toHaveCount(1);
+  await page.getByTestId(ids.hub).click();
+  await page.getByTestId(ids.filterOption("hub", "full_account")).click();
+  await expect(page.getByTestId(ids.empty)).toBeVisible();
+  await page.getByTestId(ids.clear).click();
+  await expect(page).toHaveURL(/\/en$/);
+  await expect(page.getByTestId(ids.row)).toHaveCount(8);
+});
+
+test("mobile pages fit the viewport and unknown sites have a localized recovery", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["/zh-cn", "/zh-cn/sites/google-gemini"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+  }
+  const importPanel = await page.getByTestId(ids.importPanel).boundingBox();
+  const endpoint = await page.getByTestId(ids.endpoint("api")).boundingBox();
+  expect(importPanel!.y + importPanel!.height).toBeLessThan(endpoint!.y);
+  await page.goto("/zh-cn?view=table");
+  await expect(page.getByRole("table")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.goto("/en/sites/not-published");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Page not found",
+  );
+  await expect(page.getByTestId(ids.endpoint("api"))).toHaveCount(0);
+});

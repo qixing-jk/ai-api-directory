@@ -2,6 +2,7 @@
 
 import { Check, Languages } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useParams } from "next/navigation";
 import { AppLink } from "~/components/navigation/app-link";
 import { shellTestIds } from "~/components/shell/test-ids";
 import { Button } from "~/components/ui/button";
@@ -15,9 +16,18 @@ import {
 import { usePathname } from "~/i18n/navigation";
 import { getLocaleByCode, locales, type LocaleCode } from "~/i18n/locales";
 
-export function LocaleSwitcher({ currentLocale }: { currentLocale: LocaleCode }) {
+export function LocaleSwitcher({
+  currentLocale,
+}: {
+  currentLocale: LocaleCode;
+}) {
   const t = useTranslations("PublicNav");
   const pathname = usePathname();
+  const params = useParams<{ slug?: string }>();
+  const href =
+    pathname === "/sites/[slug]" && params.slug
+      ? { pathname: "/sites/[slug]" as const, params: { slug: params.slug } }
+      : "/";
   const currentLocaleDefinition = getLocaleByCode(currentLocale);
   const currentLocaleLabel =
     currentLocaleDefinition?.nativeLabel ?? currentLocale;
@@ -45,7 +55,7 @@ export function LocaleSwitcher({ currentLocale }: { currentLocale: LocaleCode })
           return (
             <DropdownMenuItem key={locale.urlCode} asChild>
               <AppLink
-                href={pathname}
+                href={href}
                 locale={locale.urlCode}
                 aria-current={active ? "page" : undefined}
                 className="w-full"

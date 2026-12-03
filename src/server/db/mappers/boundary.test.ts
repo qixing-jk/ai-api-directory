@@ -59,7 +59,7 @@ describe("server DB mappers", () => {
         {
           slug: "example-api",
           displayName: "Example API",
-          homepageUrl: "https://example.com/account/private?token=secret",
+          homepageUrl: "https://example.com/account/private?page=1",
           sourceDescription: "manual seed",
           observedAt: "2026-05-24T00:00:00.001Z",
         },

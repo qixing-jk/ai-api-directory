@@ -12,12 +12,148 @@
     "pricing": "模型价格",
     "guides": "指南",
     "language": "语言",
-    "theme": "主题"
+    "theme": "主题",
+    "registry": "公开目录"
   },
   "PublicHome": {
-    "eyebrow": "AI API 中转目录",
-    "title": "比较 AI API 中转站点、模型、价格与证据。",
-    "description": "这个运行时外壳已经准备好承载后续的公开目录、价格、模型、站点和指南页面。"
+    "eyebrow": "公开 API 目录 · 支持 All API Hub 导出",
+    "title": "查找与对比 AI API",
+    "description": "浏览公开端点，查看核验记录，并将站点导出到 All API Hub。"
+  },
+  "Directory": {
+    "errorTitle": "暂时无法加载站点目录",
+    "errorDescription": "读取公开目录数据时遇到临时故障，请稍后重试。",
+    "tryAgain": "重试加载",
+    "oneClickImport": "一键导入到 All API Hub",
+    "bridgeBusy": "正在检查 All API Hub…",
+    "checkBridge": "重新检查可用状态",
+    "bridgeStates": {
+      "checking": "正在检查快捷导入是否可用。",
+      "ready": "将在扩展中打开确认界面，不发送凭证，未经确认不会保存。",
+      "pending": "正在等待扩展打开确认界面…",
+      "opened": "已在 All API Hub 中打开确认，请在扩展中检查并确认后完成导入。",
+      "disabled": "当前快捷导入不可用。可在下方复制或下载站点 JSON。",
+      "unavailable": "未收到 All API Hub 响应。请安装或更新扩展，并允许访问本站后重试；也可使用下方离线导入。",
+      "rejected": "All API Hub 未能打开确认界面。请检查扩展权限、版本与功能可用状态，或使用下方离线导入。"
+    },
+    "installTitle": "安装 All API Hub 扩展",
+    "installSteps": {
+      "install": "从当前浏览器的扩展商店安装 All API Hub，已安装时请先更新。",
+      "return": "如有提示，请允许访问此目录站点，再返回此处重新检查。快捷导入还需扩展版本支持与服务开放。",
+      "confirm": "打开导入确认界面，检查站点信息后保存书签。任何凭证均只在扩展中自行填写。"
+    },
+    "copy": { "json": "复制导入 JSON", "address": "复制地址" },
+    "copied": { "json": "已复制导入 JSON", "address": "已复制地址" },
+    "manualCopyHint": "自动复制受限，请按 Ctrl/Cmd + C 手动复制已选中的文本，或直接下载 JSON 文件。",
+    "offlineHint": "文件仅包含公开站点信息，不含任何凭证。请使用支持目录导入的 All API Hub 版本，并在扩展中检查条目后再保存。",
+    "previewJson": "检查导入 JSON 内容",
+    "exportDirectory": "导出目录 JSON",
+    "breadcrumb": "面包屑导航",
+    "backToDirectory": "目录",
+    "updated": "最后更新于",
+    "disclaimer": "本页基于公开来源与观测记录整理，不代表站点官方背书。",
+    "endpointsTitle": "公开端点与协议",
+    "protocols": {
+      "openai": "OpenAI API",
+      "openai_compatible": "兼容 OpenAI",
+      "anthropic_messages": "Anthropic Messages API"
+    },
+    "endpoints": {
+      "homepage": "公开主页",
+      "console": "控制台",
+      "api": "API Base URL"
+    },
+    "endpointNote": "配置客户端时请保留完整 API 路径。API 协议兼容不代表支持 All API Hub 账号管理。",
+    "evidenceTitle": "核验台账",
+    "ledgerNote": "目录记录公开证据与整理日期。收录不代表站点背书。本站点的模型和价格尚未采集。",
+    "verificationNotes": {
+      "official_docs": "已对照官方公开文档核对端点。尚未实测需鉴权的 API 调用、账号操作、计费或当前服务可用性。",
+      "connectivity_tested": "已进行连通性测试，不代表未来可用性保证或账号管理兼容性保证。",
+      "unverified": "这些信息尚未核验，使用前请向站点确认。"
+    },
+    "evidenceDate": "目录核验记录更新于 {date}。该日期为整理时间，不是实时服务检测时间。",
+    "modelsTitle": "模型与价格",
+    "modelsUnavailable": "暂未采集此站点的公开模型路由与能力清单，请在站点文档或控制台中确认。",
+    "pricesUnavailable": "目录暂未收录价格，请以站点当前公开定价为准。",
+    "importTitle": "导入到 All API Hub",
+    "matrix": {
+      "title": "All API Hub 适配能力",
+      "support": "支持级别",
+      "auth": "默认认证方式",
+      "adapter": "站点适配器",
+      "behavior": "导入行为"
+    },
+    "importSummary": {
+      "bookmark_only": "在 All API Hub 中将此站点保存为书签。",
+      "full_account": "在 All API Hub 中预填新账号表单。",
+      "managed_site": "在 All API Hub 中打开此托管站点。",
+      "unknown": "在 All API Hub 中检查此站点的公开信息。"
+    },
+    "hubNotes": {
+      "bookmark_only": "当前仅支持导入为站点书签。已知公开 API 地址不代表支持账号同步或账号管理。",
+      "full_account": "可预填添加账号表单。请在扩展中确认兼容性并自行填写凭证。",
+      "managed_site": "该条目包含托管站点信息，仍需扩展确认是否支持此服务。",
+      "unknown": "尚未核验 All API Hub 兼容性，导入前请检查站点信息。"
+    },
+    "advanced": "离线导入（JSON）",
+    "downloadJson": "下载单站导入 JSON",
+    "search": "搜索站点",
+    "searchPlaceholder": "搜索站点名称、域名或 API 地址",
+    "view": { "label": "目录视图", "grid": "卡片", "table": "对比表格" },
+    "columns": {
+      "service": "服务",
+      "api": "API 基础地址",
+      "compatibility": "Hub 兼容性",
+      "verification": "核验状态",
+      "updated": "更新时间",
+      "action": "操作"
+    },
+    "copyBrief": { "action": "复制", "done": "已复制" },
+    "manualAddressHint": "请按 Ctrl/Cmd + C 复制选中的地址。",
+    "category": "业务分类",
+    "compatibility": "All API Hub 兼容状态",
+    "allCategories": "全部分类",
+    "allCompatibility": "全部 Hub 状态",
+    "apply": "应用筛选",
+    "activeFilters": "当前筛选条件",
+    "removeFilter": "移除筛选条件：{value}",
+    "emptyTitle": "没有符合当前条件的站点",
+    "emptyDescription": "当前条件未匹配到已发布站点，请更换关键词或清除筛选。",
+    "initializingTitle": "目录正在初始化",
+    "initializingDescription": "目前暂无已审核发布的公开站点数据。",
+    "clear": "清除所有筛选",
+    "refresh": "刷新页面",
+    "resultsLabel": "已发布站点",
+    "count": "共 {count} 个已发布站点",
+    "exportToHub": "导出到 Hub",
+    "summaryUnavailable": "暂未提供当前语言的摘要，请查看站点公开信息。",
+    "categories": {
+      "model_provider": "官方模型商",
+      "inference_platform": "推理平台",
+      "api_aggregator": "API 聚合平台",
+      "api_gateway": "API 网关"
+    },
+    "hub": {
+      "full_account": "支持账号预填",
+      "bookmark_only": "仅支持书签",
+      "managed_site": "托管站点",
+      "unknown": "暂未核验适配"
+    },
+    "verification": {
+      "official_docs": "官方文档核验 · 尚未实测 API",
+      "connectivity_tested": "已实测连通性",
+      "unverified": "尚未核验"
+    },
+    "summaries": {
+      "openai": "OpenAI 面向开发者提供的语言与多模态模型 API。",
+      "anthropic": "Anthropic 的 Claude API，提供原生 Messages API。",
+      "google-gemini": "Google 的 Gemini API，本条目采用官方文档列出的 OpenAI 兼容端点。",
+      "openrouter": "通过统一 API 访问多家模型提供商的聚合平台。",
+      "deepseek": "DeepSeek 的模型 API，采用 OpenAI 兼容请求格式。",
+      "siliconflow": "硅基流动中国平台，提供模型推理服务与 OpenAI 兼容 API。",
+      "groq": "GroqCloud 模型推理服务，提供官方文档列出的 OpenAI 兼容端点。",
+      "together-ai": "Together AI 的托管模型推理服务，支持 OpenAI 客户端兼容接口。"
+    }
   },
   "Common": {
     "close": "关闭"

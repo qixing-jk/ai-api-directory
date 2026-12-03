@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { DirectoryBrowser } from "~/components/directory/directory-browser";
+import { readDirectoryViewModel } from "~/server/directory/presentation";
+import { DirectoryImportDialog } from "~/features/directory/import-dialog";
 import {
   buildPageMetadata,
   getPublicDiscoveryLocalePaths,
 } from "~/seo/metadata";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
@@ -29,19 +34,20 @@ export default async function PublicLocaleHomePage({
   params: Promise<{ locale: "zh-cn" | "en" }>;
 }) {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "PublicHome" });
+  const model = await readDirectoryViewModel(locale);
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-6 py-16">
-      <section className="max-w-3xl space-y-5">
-        <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">
-          {t("eyebrow")}
-        </p>
-        <h1 className="text-4xl font-semibold tracking-tight text-foreground">
-          {t("title")}
-        </h1>
-        <p className="text-lg leading-8 text-muted-foreground">{t("description")}</p>
-      </section>
+    <main>
+      <DirectoryBrowser
+        model={model}
+        locale={locale}
+        importActions={Object.fromEntries(
+          model.imports.map(({ site, json }) => [
+            site.slug,
+            <DirectoryImportDialog key={site.slug} site={site} json={json} />,
+          ]),
+        )}
+      />
     </main>
   );
 }

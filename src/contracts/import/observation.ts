@@ -316,7 +316,7 @@ const observationBatchObjectSchema = z
     generatedAt: isoDateTimeSchema,
     producer: observationProducerSchema,
     consent: observationConsentSchema,
-    observations: z.array(observationSchema).min(1),
+    observations: z.array(observationSchema).min(1).max(500),
   })
   .strict();
 

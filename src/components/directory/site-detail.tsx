@@ -1,0 +1,312 @@
+"use client";
+
+import {
+  CalendarDays,
+  ChevronRight,
+  CircleHelp,
+  History,
+  Plug2,
+  SquareTerminal,
+} from "lucide-react";
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+import { AppLink } from "~/components/navigation/app-link";
+import { ExternalLink } from "~/components/navigation/external-link";
+import { Badge } from "~/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+} from "~/components/ui/card";
+import type { LocaleCode } from "~/i18n/locales";
+import type { SiteDetailViewModel } from "~/view-models/directory";
+import { BrandMark } from "./brand-mark";
+import { CopyControl } from "./copy-control";
+import { OfflineImport } from "./offline-import";
+import { HubBadge, VerificationLabel } from "./site-badges";
+import { directoryTestIds as ids } from "./test-ids";
+
+const endpointPrefixes = {
+  api: "BASE",
+  console: "CONSOLE",
+  homepage: "WEB",
+} as const;
+
+function Endpoints({ model }: { model: SiteDetailViewModel }) {
+  const t = useTranslations("Directory");
+  return (
+    <section aria-labelledby="endpoints-heading">
+      <div className="overflow-hidden rounded-[10px] border bg-surface shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-surface-muted/45 px-4 py-3.5">
+          <h2
+            id="endpoints-heading"
+            className="flex items-center gap-2 text-sm font-semibold"
+          >
+            <SquareTerminal
+              className="size-4 text-muted-foreground"
+              aria-hidden="true"
+            />
+            {t("endpointsTitle")}
+          </h2>
+          {model.protocol && (
+            <Badge
+              variant="outline"
+              data-testid={ids.protocol}
+              className="bg-surface"
+            >
+              {t(`protocols.${model.protocol}`)}
+            </Badge>
+          )}
+        </div>
+        <dl className="divide-y bg-background/35">
+          {model.endpoints.map(({ kind, url }) => (
+            <div
+              key={kind}
+              className="grid grid-cols-[3.8rem_minmax(0,1fr)] items-start gap-2 px-3 py-2.5 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-3 sm:px-4"
+            >
+              <dt className="self-start pt-1">
+                <span className="sr-only">{t(`endpoints.${kind}`)}</span>
+                <Badge
+                  variant="secondary"
+                  aria-hidden="true"
+                  className="h-5 border border-border bg-surface-muted/80 px-1.5 font-mono text-[10px] text-muted-foreground sm:px-2"
+                >
+                  {endpointPrefixes[kind]}
+                </Badge>
+              </dt>
+              <dd className="min-w-0">
+                <CopyControl
+                  text={url}
+                  kind="address"
+                  testId={ids.copyEndpoint(kind)}
+                  compact
+                >
+                  <ExternalLink
+                    href={url}
+                    data-testid={ids.endpoint(kind)}
+                    title={url}
+                    className="min-w-0 gap-1.5 rounded-sm font-mono text-xs text-foreground tabular-nums transition-colors hover:text-brand [&_svg]:size-3 [&_svg]:shrink-0 [&_svg]:text-muted-foreground"
+                  >
+                    <span className="truncate">{url}</span>
+                  </ExternalLink>
+                </CopyControl>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <p className="mt-2.5 text-xs leading-5 text-muted-foreground">
+        {t("endpointNote")}
+      </p>
+    </section>
+  );
+}
+
+function IntegrationMatrix({
+  allApiHub,
+}: {
+  allApiHub: SiteDetailViewModel["allApiHub"];
+}) {
+  const t = useTranslations("Directory");
+  const { supportStatus, defaultAuthType, siteType } = allApiHub;
+  return (
+    <section
+      aria-labelledby="integration-heading"
+      data-testid={ids.integration}
+    >
+      <h2
+        id="integration-heading"
+        className="mb-3 flex items-center gap-2 text-base font-semibold tracking-tight"
+      >
+        <Plug2 className="size-4 text-muted-foreground" aria-hidden="true" />
+        {t("matrix.title")}
+      </h2>
+      <dl className="grid gap-px overflow-hidden rounded-[10px] border bg-border shadow-xs sm:grid-cols-2 [&>div]:min-w-0 [&>div]:bg-surface [&>div]:p-3.5 [&_dt]:mb-1.5 [&_dt]:text-xs [&_dt]:text-muted-foreground">
+        <div>
+          <dt>{t("matrix.support")}</dt>
+          <dd>
+            <HubBadge status={supportStatus} />
+          </dd>
+        </div>
+        <div>
+          <dt>{t("matrix.auth")}</dt>
+          <dd>
+            <code className="text-sm">{defaultAuthType}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{t("matrix.adapter")}</dt>
+          <dd>
+            <code className="text-sm wrap-anywhere">{siteType}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{t("matrix.behavior")}</dt>
+          <dd className="text-xs leading-5 text-muted-foreground">
+            {t(`hubNotes.${supportStatus}`)}
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+function VerificationLedger({ model }: { model: SiteDetailViewModel }) {
+  const t = useTranslations("Directory");
+  return (
+    <section aria-labelledby="evidence-heading" data-testid={ids.ledger}>
+      <h2
+        id="evidence-heading"
+        className="mb-4 flex items-center gap-2 text-base font-semibold tracking-tight"
+      >
+        <History className="size-4 text-muted-foreground" aria-hidden="true" />
+        {t("evidenceTitle")}
+      </h2>
+      <div className="relative ml-1.5 border-l pb-1 pl-4 sm:pl-5">
+        <span
+          className="absolute top-1.5 -left-1 size-2 rounded-full bg-brand ring-4 ring-background"
+          aria-hidden="true"
+        />
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h3 className="text-sm font-medium">
+            {t(`verification.${model.verification}`)}
+          </h3>
+          <time
+            dateTime={model.updatedAt}
+            title={t("evidenceDate", { date: model.updatedDate })}
+            className="font-mono text-xs text-muted-foreground tabular-nums"
+          >
+            {model.updatedDate}
+          </time>
+        </div>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          {t(`verificationNotes.${model.verification}`)}
+        </p>
+        {model.sources.length > 0 && (
+          <ul className="mt-3 space-y-1.5">
+            {model.sources.map((source) => (
+              <li key={source}>
+                <ExternalLink
+                  href={source}
+                  className="max-w-full gap-2 font-mono text-xs leading-5 wrap-anywhere text-brand hover:underline [&_svg]:size-3 [&_svg]:shrink-0"
+                >
+                  <span>{source}</span>
+                </ExternalLink>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="mt-4 flex items-start gap-2.5 rounded-lg border bg-surface-muted/40 p-3.5 text-xs leading-5 text-muted-foreground">
+        <CircleHelp className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <p>{t("ledgerNote")}</p>
+      </div>
+    </section>
+  );
+}
+
+export function SiteDetail({
+  model,
+  locale,
+  importAction,
+}: {
+  model: SiteDetailViewModel;
+  locale: LocaleCode;
+  importAction?: ReactNode;
+}) {
+  const t = useTranslations("Directory");
+
+  return (
+    <main className="mx-auto w-full max-w-[76rem] px-4 pt-6 pb-14 sm:px-6 sm:pt-8">
+      <nav
+        aria-label={t("breadcrumb")}
+        className="mb-7 text-xs text-muted-foreground sm:mb-8"
+      >
+        <ol className="flex min-w-0 items-center gap-2">
+          <li>
+            <AppLink
+              href="/"
+              locale={locale}
+              className="rounded-sm hover:text-foreground"
+            >
+              {t("backToDirectory")}
+            </AppLink>
+          </li>
+          <li aria-hidden="true">
+            <ChevronRight className="size-3.5" />
+          </li>
+          <li aria-current="page" className="truncate text-foreground">
+            {model.name}
+          </li>
+        </ol>
+      </nav>
+      <header className="mb-6 border-b pb-6 sm:mb-8 sm:pb-7">
+        <div className="flex items-start gap-3.5 sm:gap-4">
+          <BrandMark
+            slug={model.slug}
+            name={model.name}
+            className="size-14 rounded-[10px] text-base"
+          />
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <h1 className="text-3xl leading-none font-semibold tracking-[-0.045em] wrap-anywhere sm:text-4xl">
+                {model.name}
+              </h1>
+              <VerificationLabel status={model.verification} badge />
+            </div>
+            <p className="max-w-2xl text-sm leading-6 text-muted-foreground sm:text-base">
+              {model.summary}
+            </p>
+          </div>
+        </div>
+        <ul className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground sm:ml-[4.5rem]">
+          <li>{t(`categories.${model.category}`)}</li>
+          <li className="font-mono tabular-nums before:mr-3 before:text-neutral before:content-['·']">
+            {model.hostname}
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <CalendarDays className="size-3.5" aria-hidden="true" />
+            <span>{t("updated")}</span>
+            <time className="font-mono tabular-nums" dateTime={model.updatedAt}>
+              {model.updatedDate}
+            </time>
+          </li>
+        </ul>
+      </header>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
+        <aside
+          id="import"
+          aria-labelledby="import-heading"
+          data-testid={ids.importPanel}
+          className="min-w-0 scroll-mt-20 lg:sticky lg:top-20 lg:col-start-2 lg:row-start-1"
+        >
+          <Card className="gap-4">
+            <CardHeader className="gap-2">
+              <h2
+                id="import-heading"
+                className="text-base font-semibold tracking-tight"
+              >
+                {t("importTitle")}
+              </h2>
+              <HubBadge status={model.hubSupport} />
+              <CardDescription className="leading-5">
+                {t(`importSummary.${model.hubSupport}`)}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {importAction ?? (
+                <OfflineImport json={model.importJson} slug={model.slug} />
+              )}
+            </CardContent>
+          </Card>
+        </aside>
+        <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1 lg:space-y-7">
+          <Endpoints model={model} />
+          <IntegrationMatrix allApiHub={model.allApiHub} />
+          <VerificationLedger model={model} />
+        </div>
+      </div>
+    </main>
+  );
+}

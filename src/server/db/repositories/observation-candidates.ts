@@ -1,4 +1,12 @@
 import type {
+  ObservationCandidateEntry,
+  ObservationCandidateAppendSummary,
+} from "~/domain/observation/candidates";
+export type {
+  ObservationCandidateEntry,
+  ObservationCandidateAppendSummary,
+} from "~/domain/observation/candidates";
+import type {
   CapabilityCandidateWriteInput,
   CliSupportEvidenceWriteInput,
   DryRunEvidenceRecord,
@@ -11,6 +19,28 @@ import type {
   RiskReviewItemWriteInput,
   SiteCandidateWriteInput,
 } from "../mappers/observation-intake";
+
+export function createObservationCandidateWriteSource(
+  append: (entry: ObservationCandidateEntry) => Promise<CandidateWriteResult>,
+): ObservationCandidateWriteSource {
+  return {
+    appendSiteCandidate: (payload) => append({ kind: "site", payload }),
+    appendEndpointCandidate: (payload) => append({ kind: "endpoint", payload }),
+    appendModelCandidate: (payload) => append({ kind: "model", payload }),
+    appendModelRouteCandidate: (payload) =>
+      append({ kind: "model_route", payload }),
+    appendPriceCandidate: (payload) => append({ kind: "price", payload }),
+    appendCapabilityCandidate: (payload) =>
+      append({ kind: "capability", payload }),
+    appendRiskReviewItem: (payload) =>
+      append({ kind: "risk_candidate", payload }),
+    appendVerificationProbeEvidence: (payload) =>
+      append({ kind: "verification_probe", payload }),
+    appendCliSupportEvidence: (payload) =>
+      append({ kind: "cli_support", payload }),
+    appendEvidenceRecord: (payload) => append({ kind: "evidence", payload }),
+  };
+}
 
 export type CandidateWriteResult = {
   readonly id: string;
@@ -47,20 +77,6 @@ export type ObservationCandidateWriteSource = {
   readonly appendEvidenceRecord: (
     input: DryRunEvidenceRecord,
   ) => Promise<CandidateWriteResult>;
-};
-
-export type ObservationCandidateAppendSummary = {
-  readonly siteCandidates: number;
-  readonly endpointCandidates: number;
-  readonly modelCandidates: number;
-  readonly modelRouteCandidates: number;
-  readonly priceCandidates: number;
-  readonly capabilityCandidates: number;
-  readonly riskReviewItems: number;
-  readonly verificationProbeEvidence: number;
-  readonly cliSupportEvidence: number;
-  readonly evidenceRecords: number;
-  readonly publicProjectionRecords: 0;
 };
 
 export function createObservationCandidateAppender(
@@ -110,19 +126,25 @@ export function createObservationCandidateAppender(
         await source.appendEvidenceRecord(record);
       }
 
-      return {
-        siteCandidates: plan.siteCandidates.length,
-        endpointCandidates: plan.endpointCandidates.length,
-        modelCandidates: plan.modelCandidates.length,
-        modelRouteCandidates: plan.modelRouteCandidates.length,
-        priceCandidates: plan.priceCandidates.length,
-        capabilityCandidates: plan.capabilityCandidates.length,
-        riskReviewItems: plan.riskReviewItems.length,
-        verificationProbeEvidence: plan.verificationProbeEvidence.length,
-        cliSupportEvidence: plan.cliSupportEvidence.length,
-        evidenceRecords: plan.evidenceRecords.length,
-        publicProjectionRecords: 0,
-      };
+      return summarizeObservationPlan(plan);
     },
+  };
+}
+
+export function summarizeObservationPlan(
+  plan: ObservationDryRunImportPlan,
+): ObservationCandidateAppendSummary {
+  return {
+    siteCandidates: plan.siteCandidates.length,
+    endpointCandidates: plan.endpointCandidates.length,
+    modelCandidates: plan.modelCandidates.length,
+    modelRouteCandidates: plan.modelRouteCandidates.length,
+    priceCandidates: plan.priceCandidates.length,
+    capabilityCandidates: plan.capabilityCandidates.length,
+    riskReviewItems: plan.riskReviewItems.length,
+    verificationProbeEvidence: plan.verificationProbeEvidence.length,
+    cliSupportEvidence: plan.cliSupportEvidence.length,
+    evidenceRecords: plan.evidenceRecords.length,
+    publicProjectionRecords: 0,
   };
 }

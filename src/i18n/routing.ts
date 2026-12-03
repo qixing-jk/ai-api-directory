@@ -7,5 +7,6 @@ export const routing = defineRouting({
   localePrefix: "always",
   pathnames: {
     "/": "/",
+    "/sites/[slug]": "/sites/[slug]",
   },
 });

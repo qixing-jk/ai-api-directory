@@ -12,12 +12,148 @@
     "pricing": "Model pricing",
     "guides": "Guides",
     "language": "Language",
-    "theme": "Theme"
+    "theme": "Theme",
+    "registry": "Public registry"
   },
   "PublicHome": {
-    "eyebrow": "AI API relay directory",
-    "title": "Compare AI API relay sites, models, prices, and evidence.",
-    "description": "This runtime shell is ready for the later public directory, pricing, model, site, and guide pages."
+    "eyebrow": "Public API registry · All API Hub export",
+    "title": "Find and compare AI APIs",
+    "description": "Browse public endpoints, check what’s been verified, and export sites to All API Hub."
+  },
+  "Directory": {
+    "errorTitle": "The directory is temporarily unavailable",
+    "errorDescription": "Public directory data could not be loaded. Please try again shortly.",
+    "tryAgain": "Retry loading",
+    "oneClickImport": "Import into All API Hub",
+    "bridgeBusy": "Checking All API Hub…",
+    "checkBridge": "Check availability again",
+    "bridgeStates": {
+      "checking": "Checking whether quick import is available.",
+      "ready": "Open a confirmation in the extension. No credentials are sent and nothing is saved without your confirmation.",
+      "pending": "Waiting for the extension to open confirmation…",
+      "opened": "Confirmation opened in All API Hub. Review and confirm there to finish importing.",
+      "disabled": "Quick import is currently unavailable. Copy or download the site JSON below.",
+      "unavailable": "No response from All API Hub. Install or update the extension and allow access to this site, then try again. Offline import remains available below.",
+      "rejected": "All API Hub could not open confirmation. Check extension permissions, version, and feature availability, or use offline import below."
+    },
+    "installTitle": "Install All API Hub",
+    "installSteps": {
+      "install": "Install All API Hub from your browser's store, or update your existing extension.",
+      "return": "Allow this directory site if prompted, then return here and check availability again. Quick import also requires a compatible extension version and service availability.",
+      "confirm": "Open the import confirmation, inspect the site information, and save a bookmark. Enter any credentials only inside the extension."
+    },
+    "copy": { "json": "Copy import JSON", "address": "Copy address" },
+    "copied": { "json": "Import JSON copied", "address": "Address copied" },
+    "manualCopyHint": "Automatic copying is unavailable. Press Ctrl/Cmd + C to copy the selected text, or download the JSON file.",
+    "offlineHint": "This file contains public site information only, with no credentials. Use a version of All API Hub that supports directory import; review the entry in the extension before saving.",
+    "previewJson": "Inspect the JSON payload",
+    "exportDirectory": "Export directory JSON",
+    "breadcrumb": "Breadcrumb",
+    "backToDirectory": "Directory",
+    "updated": "Updated",
+    "disclaimer": "Compiled from public documentation and observations. Inclusion does not imply endorsement by the service.",
+    "endpointsTitle": "Endpoints & protocol",
+    "protocols": {
+      "openai": "OpenAI API",
+      "openai_compatible": "OpenAI-compatible",
+      "anthropic_messages": "Anthropic Messages API"
+    },
+    "endpoints": {
+      "homepage": "Homepage",
+      "console": "Console",
+      "api": "API Base URL"
+    },
+    "endpointNote": "Keep the full API path when configuring a client. API protocol compatibility does not imply account management support in All API Hub.",
+    "evidenceTitle": "Verification ledger",
+    "ledgerNote": "The directory records public evidence and curation dates. Inclusion does not imply endorsement. Models and pricing have not been collected for this site.",
+    "verificationNotes": {
+      "official_docs": "These endpoints were reviewed against official public documentation. Authenticated API calls, account operations, billing, and service availability have not been tested.",
+      "connectivity_tested": "Connectivity has been tested. This does not guarantee future availability or account management compatibility.",
+      "unverified": "These details have not been verified. Confirm them with the service before use."
+    },
+    "evidenceDate": "Directory review updated on {date}. This is a curation date, not a live service check.",
+    "modelsTitle": "Models and pricing",
+    "modelsUnavailable": "Public model routes and capabilities have not been collected for this directory entry. Check the service documentation or console.",
+    "pricesUnavailable": "No prices are recorded here. Confirm current pricing with the service.",
+    "importTitle": "Import into All API Hub",
+    "matrix": {
+      "title": "All API Hub compatibility",
+      "support": "Support level",
+      "auth": "Default authentication",
+      "adapter": "Site adapter",
+      "behavior": "What import does"
+    },
+    "importSummary": {
+      "bookmark_only": "Save this site as a bookmark in All API Hub.",
+      "full_account": "Prefill a new account in All API Hub.",
+      "managed_site": "Open this managed site in All API Hub.",
+      "unknown": "Review this site’s public details in All API Hub."
+    },
+    "hubNotes": {
+      "bookmark_only": "This entry supports a site bookmark only. Its public API address does not establish support for account synchronization or management.",
+      "full_account": "This entry can prefill an account form. Confirm compatibility in the extension and enter your credentials there.",
+      "managed_site": "This entry has managed-site metadata. The extension must confirm that it supports this service.",
+      "unknown": "All API Hub compatibility has not been verified. Review the site information before importing."
+    },
+    "advanced": "Offline import (JSON)",
+    "downloadJson": "Download single-site JSON",
+    "search": "Search sites",
+    "searchPlaceholder": "Search sites, domains, or API URLs",
+    "view": { "label": "Directory view", "grid": "Cards", "table": "Compare" },
+    "columns": {
+      "service": "Service",
+      "api": "API base URL",
+      "compatibility": "Hub support",
+      "verification": "Verification",
+      "updated": "Updated",
+      "action": "Actions"
+    },
+    "copyBrief": { "action": "Copy", "done": "Copied" },
+    "manualAddressHint": "Press Ctrl/Cmd + C to copy the selected address.",
+    "category": "Business category",
+    "compatibility": "All API Hub compatibility",
+    "allCategories": "All categories",
+    "allCompatibility": "All Hub statuses",
+    "apply": "Apply filters",
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove filter: {value}",
+    "emptyTitle": "No sites match these filters",
+    "emptyDescription": "Try another keyword or remove filters to browse the published directory.",
+    "initializingTitle": "The directory is being initialized",
+    "initializingDescription": "There are no reviewed, published sites yet.",
+    "clear": "Clear all filters",
+    "refresh": "Refresh page",
+    "resultsLabel": "Published services",
+    "count": "{count, plural, one {# published service} other {# published services}}",
+    "exportToHub": "Export to Hub",
+    "summaryUnavailable": "A localized summary is not yet available. Check the public site for details.",
+    "categories": {
+      "model_provider": "Model provider",
+      "inference_platform": "Inference platform",
+      "api_aggregator": "API aggregator",
+      "api_gateway": "API gateway"
+    },
+    "hub": {
+      "full_account": "Account prefill supported",
+      "bookmark_only": "Bookmark only",
+      "managed_site": "Managed site",
+      "unknown": "Not yet verified"
+    },
+    "verification": {
+      "official_docs": "Official docs · not API tested",
+      "connectivity_tested": "Connectivity tested",
+      "unverified": "Not yet verified"
+    },
+    "summaries": {
+      "openai": "OpenAI's developer API for its language and multimodal models.",
+      "anthropic": "Anthropic's Claude API, including the native Messages API.",
+      "google-gemini": "Google's Gemini API, using its documented OpenAI compatibility endpoint.",
+      "openrouter": "A unified API for accessing models from multiple providers.",
+      "deepseek": "DeepSeek's model API with an OpenAI-compatible request format.",
+      "siliconflow": "SiliconFlow's China platform for hosted model inference with an OpenAI-compatible API.",
+      "groq": "GroqCloud hosts model inference through a documented OpenAI-compatible endpoint.",
+      "together-ai": "Together AI's hosted model inference API with OpenAI client compatibility."
+    }
   },
   "Common": {
     "close": "Close"
