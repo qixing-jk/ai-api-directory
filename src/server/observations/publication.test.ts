@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 import { ObservationPublicationError } from "~/domain/observation/review";
 import {
   rebuildDirectoryProjection,
+  resolvePublishedBatchSiteSlugAliases,
   type DirectoryProjectionSnapshot,
 } from "./publication";
 
@@ -46,6 +47,15 @@ const price = {
   confidence: 0.9,
   observedAt: model.observedAt,
   source: "Official pricing",
+} as const;
+const endpoint = {
+  siteKey: "openai",
+  endpointKey: "openai-docs",
+  endpointKind: "docs",
+  origin: "https://openai.com/",
+  publicUrl: "https://openai.com/docs",
+  confidence: 0.9,
+  observedAt: model.observedAt,
 } as const;
 
 function rebuild(
@@ -141,5 +151,35 @@ describe("public model observation projection", () => {
         { kind: "model_route", payload: route },
       ]),
     ).toThrow(ObservationPublicationError);
+  });
+
+  it("rejects endpoint credentials and ambiguous newest primary URLs", () => {
+    expect(() => rebuild([
+      { kind: "endpoint", payload: { ...endpoint, publicUrl: "https://openai.com/?token=secret" } },
+    ])).toThrow(ObservationPublicationError);
+
+    expect(() => rebuild([
+      { kind: "endpoint", payload: { ...endpoint, endpointKind: "api", publicUrl: "https://openai.com/v1/first" } },
+      { kind: "endpoint", payload: { ...endpoint, endpointKey: "openai-api-alt", endpointKind: "api", publicUrl: "https://openai.com/v1/second" } },
+    ])).toThrow(ObservationPublicationError);
+  });
+
+  it("applies legacy site aliases in publication order and preserves stable same-origin slugs", () => {
+    const aliased = rebuild([
+      { kind: "site", payload: { siteKey: "openai-legacy", origin: "https://openai.com/", displayName: "OpenAI legacy", siteType: "model_provider", category: "model_access", confidence: 0.9, observedAt: model.observedAt } },
+    ]);
+    expect(aliased.records).toHaveLength(1);
+    expect(aliased.records[0]?.site.slug).toBe("openai");
+
+    const batches = [
+      { metadata: { batchId: "later" }, entries: [{ kind: "site", payload: { siteKey: "openai-renamed", origin: "https://openai.com", displayName: "OpenAI renamed", siteType: "model_provider", category: "model_access", confidence: 0.9, observedAt: model.observedAt } }], review: { status: "approved", publication: { publishedAt: "2026-12-03T00:00:00.000Z" } } },
+      { metadata: { batchId: "earlier" }, entries: [{ kind: "site", payload: { siteKey: "openai-old", origin: "https://openai.com", displayName: "OpenAI old", siteType: "model_provider", category: "model_access", confidence: 0.9, observedAt: model.observedAt } }], review: { status: "approved", publication: { publishedAt: "2026-12-02T00:00:00.000Z" } } },
+      { metadata: { batchId: "pending" }, entries: [], review: { status: "pending", publication: null } },
+    ] as never;
+    const published = resolvePublishedBatchSiteSlugAliases(batches);
+    expect(published.map(({ metadata, siteSlugAliases }) => [metadata?.batchId, siteSlugAliases])).toEqual([
+      ["earlier", { "openai-old": "openai" }],
+      ["later", { "openai-renamed": "openai" }],
+    ]);
   });
 });

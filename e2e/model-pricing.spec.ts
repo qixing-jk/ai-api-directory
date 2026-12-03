@@ -469,6 +469,8 @@ test("model catalog and comparison routes render published fixture observations"
   expect(await modelDialog.getByTestId(modelTestIds.capabilityOption("vision")).evaluate((button) => Number.parseFloat(getComputedStyle(button).height))).toBeGreaterThanOrEqual(36);
   await page.screenshot({ path: join(phase3, "model-filter-drawer-390.png"), fullPage: true, animations: "disabled" });
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("main")).not.toHaveAttribute("aria-hidden", "true");
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/en/models?q=no-such-published-model");
   const filteredEmpty = page.getByTestId(modelTestIds.catalogFilteredEmpty);

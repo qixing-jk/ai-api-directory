@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import type { AnchorHTMLAttributes } from "react";
@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { SiteComparison } from "~/components/compare/site-comparison";
 import { ModelCoverage } from "~/components/compare/model-coverage";
 import { CompareMatrix } from "~/components/compare/compare-matrix";
+import { compareFocusStorageKey } from "~/components/compare/compare-slots";
 import { compareTestIds as ids } from "~/components/compare/test-ids";
 import en from "~/messages/en.json";
 import { readSiteComparisonContext } from "~/server/directory/site-comparison";
@@ -115,6 +116,21 @@ describe("site comparison workspace", () => {
     );
     expect(screen.getByTestId(ids.slotMoveLeft(0))).toBeDisabled();
     expect(screen.getByTestId(ids.slotMoveRight(2))).toBeDisabled();
+  });
+
+  it("restores focus after slot changes and treats unavailable session storage as optional", async () => {
+    await renderWorkspace("sites=openai,groq");
+    fireEvent.click(screen.getByTestId(ids.slotMoveRight(0)));
+    expect(sessionStorage.getItem(compareFocusStorageKey)).toBe(ids.slot(1));
+
+    fireEvent.click(screen.getByTestId(ids.slotRemove(1)));
+    expect(sessionStorage.getItem(compareFocusStorageKey)).toBe(ids.slot(0));
+
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Storage is unavailable");
+    });
+    expect(() => fireEvent.click(screen.getByTestId(ids.slotRemove(0)))).not.toThrow();
+    setItem.mockRestore();
   });
 
   it("renders desktop and mobile matrices and toggles differences only", async () => {
