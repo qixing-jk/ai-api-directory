@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { directoryTestIds as ids } from "../src/components/directory/test-ids";
 import { shellTestIds } from "../src/components/shell/test-ids";
+import { expectAccessible, expectMobileFit } from "./accessibility";
 
 test("directory renders the eight real services", async ({ page }) => {
   await page.goto("/zh-cn");
@@ -308,17 +309,36 @@ test("clearing all site filters discards a pending search", async ({ page }) => 
 });
 
 test("site filters draft in the 390px drawer and apply a shareable price-and-capability state", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await mkdir(join(process.cwd(), "playwright-report", "phase3-models"), { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/en");
+  await expect(page.getByTestId(ids.row).first()).toBeVisible();
+  await expectMobileFit(page);
+  await expectAccessible(page, "mobile-directory");
   await page.getByTestId(ids.drawerTrigger).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByTestId(ids.filterOptionFor("type", "api_aggregator")).click();
   await expect(page).toHaveURL("/en");
+  await expectAccessible(page, "mobile-directory-filters");
   await page.screenshot({ path: join(process.cwd(), "playwright-report", "phase3-models", "site-filter-drawer-390.png"), fullPage: true, animations: "disabled" });
   await page.getByTestId(ids.filterApply).click();
   await expect(page).toHaveURL(/type=api_aggregator$/);
   await expect(page.getByTestId(ids.resultCount)).toContainText("1");
+  await expectMobileFit(page);
+  await page.getByTestId(ids.search).fill("no-such-service");
+  await page.getByTestId(ids.search).press("Enter");
+  await expect(page.getByTestId(ids.empty)).toBeVisible();
+  await expectMobileFit(page);
+  await expectAccessible(page, "mobile-directory-empty");
+  await page.getByTestId(ids.clear).click();
+  await expect(page).toHaveURL("/en");
+  await expect(page.getByTestId(ids.row)).toHaveCount(8);
+  await page.getByTestId(ids.detail("openai")).click();
+  await expect(page).toHaveURL("/en/sites/openai");
+  await expect(page.getByTestId(ids.endpoint("api"))).toBeVisible();
+  await expectMobileFit(page);
+  await expectAccessible(page, "mobile-site-detail");
 });
 
 test("captures localized directory filter states and always offers model-search recovery", async ({ page }) => {

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { adminTestIds as ids } from "../src/components/admin/test-ids";
+import { expectAccessible, expectMobileFit } from "./accessibility";
 
 const screenshots = join(process.cwd(), "playwright-report", "phase2-admin");
 const batchId = "94c8577a-1464-4363-a6da-8ba8ece1ba25";
@@ -130,6 +131,8 @@ test("handles unconfigured server and 503 login, archive empty state, and reject
 });
 
 test("captures recovery, validation, dark, and mobile admin states", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
   await mkdir(screenshots, { recursive: true });
   let decisionMode: "conflict" | "failure" | "ok" = "ok";
   await page.route("**/api/admin/status", (route) => route.fulfill({ json: { configured: true } }));
@@ -149,13 +152,18 @@ test("captures recovery, validation, dark, and mobile admin states", async ({ pa
     }
   });
   await page.goto("/admin");
+  await expectMobileFit(page);
+  await expectAccessible(page, "mobile-admin-gate");
   await page.getByTestId(ids.tokenInput).fill("wrong-token");
   await page.getByTestId(ids.authSubmit).click();
   await expect(page.getByTestId(ids.authError)).toBeVisible();
+  await expectAccessible(page, "mobile-admin-gate-error");
   await page.screenshot({ path: join(screenshots, "09-401-wrong-password.png"), fullPage: true });
   await page.getByTestId(ids.tokenInput).fill("valid-token");
   await page.getByTestId(ids.authSubmit).click();
   await expect(page.getByTestId(ids.batchCard(`${batchId}-unsafe`))).toBeVisible();
+  await expectMobileFit(page);
+  await expectAccessible(page, "mobile-review-queue");
   await expect(page.getByTestId(ids.approveButton(`${batchId}-unsafe`))).toBeDisabled();
   await page.screenshot({ path: join(screenshots, "11-zero-secret-fail.png"), fullPage: true });
   decisionMode = "conflict";

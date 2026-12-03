@@ -42,11 +42,11 @@ export function DirectoryImportDialog({
         <Button
           variant="outline"
           size="sm"
-          aria-label={t("oneClickImport")}
           data-testid={testId ?? ids.import(site.slug)}
           onClick={() => void importSite()}
         >
           {t("exportToHub")}
+          <span className="sr-only">({site.name})</span>
           <ArrowUpRight className="size-3" aria-hidden="true" />
         </Button>
       </DialogTrigger>

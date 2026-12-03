@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { directoryTestIds as ids } from "../src/components/directory/test-ids";
 import { shellTestIds } from "../src/components/shell/test-ids";
 import { modelTestIds } from "../src/components/models/test-ids";
+import { expectAccessible, expectMobileFit } from "./accessibility";
 
 test.use({ timezoneId: "America/Los_Angeles" });
 test.describe.configure({ mode: "serial" });
@@ -401,8 +402,11 @@ test("clearing all model filters discards a pending search", async ({ page }) =>
 });
 
 test("model filters stay draft in the mobile sheet until submitted and share in the URL", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/en/models");
+  await expectMobileFit(page);
+  await expectAccessible(page, "mobile-model-catalog");
   const search = page.getByTestId(modelTestIds.search);
   await expect(search.locator("..").locator("kbd")).toBeHidden();
   await page.getByRole("heading", { level: 1 }).click();
@@ -410,6 +414,7 @@ test("model filters stay draft in the mobile sheet until submitted and share in 
   await expect(search).toBeFocused();
   await search.blur();
   await page.getByTestId(modelTestIds.filterDrawerTrigger).click();
+  await expectAccessible(page, "mobile-model-filters");
   await page.getByRole("dialog").getByTestId(modelTestIds.capabilityOption("vision")).click();
   await expect(page).toHaveURL("/en/models");
   await page.screenshot({ path: join(process.cwd(), "playwright-report", "phase3-models", "model-filter-drawer-390.png"), fullPage: true, animations: "disabled" });
@@ -422,7 +427,16 @@ test("model filters stay draft in the mobile sheet until submitted and share in 
   await page.getByTestId(modelTestIds.filterApply).click();
   await expect(page).toHaveURL(/cap=vision&price=budget&ctx=gte_128k$/);
   await expect(page.getByTestId(modelTestIds.filteredRow)).toHaveAttribute("href", "/en/models/gpt-4-1-mini");
+  await expectMobileFit(page);
+  await expectAccessible(page, "mobile-model-filtered-catalog");
   await page.screenshot({ path: join(process.cwd(), "playwright-report", "phase3-models", "model-filtered-390.png"), fullPage: true, animations: "disabled" });
+  await page.goto("/en/models/gpt-4-1-mini");
+  await expectMobileFit(page);
+  await expectAccessible(page, "mobile-model-comparison");
+  await page.getByTestId(modelTestIds.comparableSection).getByTestId(modelTestIds.import("openai", "gpt-4.1-mini")).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expectMobileFit(page);
+  await expectAccessible(page, "mobile-model-import-dialog");
 });
 
 test("renders and exports an approved model price in localized, dark, and mobile views", async ({

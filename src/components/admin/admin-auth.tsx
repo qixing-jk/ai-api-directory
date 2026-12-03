@@ -55,7 +55,7 @@ export function AdminAuthGate({ configured, checking, loading, error, onCheck, o
   onSubmit: (token: string) => void;
 }) {
   const t = useTranslations("Admin");
-  if (configured === null) return <div className="mx-auto mt-12 max-w-md rounded-xl border bg-surface p-8 motion-safe:animate-pulse" aria-label={t("queue.loading")} />;
+  if (configured === null) return <div role="status" aria-label={t("queue.loading")} className="mx-auto mt-12 max-w-md rounded-xl border bg-surface p-8 motion-safe:animate-pulse" />;
   return <section className="mx-auto mt-2 max-w-md rounded-xl border bg-surface p-7 shadow-sm sm:p-8">
     <div className="mb-5 flex size-11 items-center justify-center rounded-lg bg-surface-muted"><KeyRound aria-hidden="true" /></div>
     <h1 className="text-xl font-semibold tracking-tight">{t("auth.title")}</h1>

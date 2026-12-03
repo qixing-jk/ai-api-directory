@@ -88,9 +88,9 @@ function SiteImportLink({
           hash: "import",
         }}
         data-testid={ids.import(site.slug)}
-        aria-label={t("oneClickImport")}
       >
         {t("exportToHub")}
+        <span className="sr-only">({site.name})</span>
         <ArrowUpRight className="size-3" aria-hidden="true" />
       </AppLink>
     </Button>

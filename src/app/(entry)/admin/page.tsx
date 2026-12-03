@@ -15,7 +15,7 @@ import { adminTestIds as ids } from "~/components/admin/test-ids";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "~/components/ui/dialog";
-import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { adminReviewStatuses, maxAdminBatchSize, readAdminQueueFilters, type AdminObservationBatch, type AdminQueueFilters } from "~/contracts/admin/observation-queue";
 import { outcomeGroup, submitBatchChunk, type BatchDecision, type BatchJob, type BatchOutcome } from "./batch-client";
 import { authExpired, authHeaders, fetchQueue, filtersFromLocation, observationsPath, updateQueueLocation } from "./queue-client";
@@ -366,21 +366,22 @@ export default function AdminPage() {
     })}</div>
     {notice && <p role="status" className={`rounded-lg border p-3 text-sm ${notice.success ? "border-success/25 bg-success/8 text-success" : "border-warning/30 bg-warning/8"}`}>{notice.text}</p>}
     {singleError && !single && <p role="alert" className="rounded-lg border border-danger/25 p-3 text-sm text-danger">{singleError}</p>}
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-      <Tabs value={filters.status} onValueChange={(value) => {
-        const status = adminReviewStatuses.find((item) => item === value);
-        if (status) navigate({ status });
-      }}>
+    <Tabs className="gap-4" value={filters.status} onValueChange={(value) => {
+      const status = adminReviewStatuses.find((item) => item === value);
+      if (status) navigate({ status });
+    }}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
         <TabsList variant="line" aria-label={t("queue.title")}>
           {adminReviewStatuses.map((status) => <TabsTrigger key={status} value={status} disabled={locked} data-testid={tabIds[status]}>
             {t(`queue.${status}`)} <span className="font-mono text-xs tabular-nums">{queue?.stats.batches[status] ?? 0}</span>
           </TabsTrigger>)}
         </TabsList>
-      </Tabs>
       <Button size="sm" variant="outline" disabled={locked || loading} data-testid={ids.refreshQueue} onClick={refresh}>
         <RefreshCw aria-hidden="true" />{t("queue.refresh")}
       </Button>
     </div>
+    {adminReviewStatuses.map((status) => <TabsContent key={status} value={status} className="space-y-4 text-inherit focus-visible:outline-2 focus-visible:outline-focus">
+    {status === filters.status && <>
     <QueueFilterBar filters={filters} disabled={locked} onChange={navigate} onReset={clearFilters} />
     {failedLoad && <div className="flex flex-wrap items-center gap-2 rounded-md border border-danger/25 bg-danger/5 p-3 text-sm">
       <p role="alert" className="flex-1 text-danger">{issueMessage}</p>
@@ -427,6 +428,9 @@ export default function AdminPage() {
       {queue && <QueuePagination pagination={queue.pagination} total={total} disabled={disabled}
         onPage={(page) => navigate({ page })} onSize={(pageSize) => navigate({ pageSize })} />}
     </div>
+    </>}
+    </TabsContent>)}
+    </Tabs>
     {pending && selected.length > 0 && <BatchDecisionDock selected={selected.length} publishable={publishable} secretBlocked={secretBlocked}
       otherPages={selected.length - pageSelected} disabled={disabled} viewingSelected={viewingSelected}
       onApprove={() => openBatch("approve")} onReject={() => openBatch("reject")} onClear={clearSelection}
