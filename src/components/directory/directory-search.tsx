@@ -10,14 +10,17 @@ export function DirectorySearch({
   onSearch,
 }: {
   query: string;
-  onSearch: (query: string) => void;
+  onSearch: (query: string, replace?: boolean) => void;
 }) {
   const t = useTranslations("Directory");
   const field = useRef<HTMLInputElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     if (field.current) field.current.value = query;
   }, [query]);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
@@ -46,6 +49,7 @@ export function DirectorySearch({
       className="relative mx-auto mt-7 w-full max-w-xl"
       onSubmit={(event) => {
         event.preventDefault();
+          clearTimeout(timer.current);
         onSearch(field.current?.value.trim() ?? "");
       }}
     >
@@ -70,9 +74,16 @@ export function DirectorySearch({
         aria-keyshortcuts="/ Meta+K Control+K"
         placeholder={t("searchPlaceholder")}
         className="h-11 rounded-[10px] bg-surface pr-4 pl-11 text-sm shadow-xs sm:pr-24 dark:bg-surface"
+        maxLength={120}
+        onChange={(event) => {
+          clearTimeout(timer.current);
+          const value = event.currentTarget.value.trim().slice(0, 120);
+          timer.current = setTimeout(() => onSearch(value, true), 250);
+        }}
         onKeyDown={(event) => {
           if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
           event.preventDefault();
+          clearTimeout(timer.current);
           event.currentTarget.value = "";
           event.currentTarget.blur();
           onSearch("");

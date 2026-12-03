@@ -120,7 +120,7 @@ export function SiteCards({ sites, locale, importActions }: ResultsProps) {
               <p className="mb-auto line-clamp-2 min-h-10 text-sm leading-5 text-muted-foreground">
                 {site.summary}
               </p>
-              {site.modelCount > 0 && <p className="text-xs tabular-nums text-muted-foreground">{site.lowestComparableInput ? t("cardModelsWithPrice", { count: site.modelCount, price: new Intl.NumberFormat(formattingLocale, { style: "currency", currency: site.lowestComparableInput.currency, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(site.lowestComparableInput.amount) }) : t("cardModelsOnly", { count: site.modelCount })}</p>}
+              {site.modelCount > 0 && <div><p className="text-xs tabular-nums text-muted-foreground">{site.lowestComparableInput ? t("cardModelsWithPrice", { count: site.modelCount, price: new Intl.NumberFormat(formattingLocale, { style: "currency", currency: site.lowestComparableInput.currency, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(site.lowestComparableInput.amount) }) : t("cardModelsOnly", { count: site.modelCount })}</p>{site.lowestComparableInput?.age === "outdated" && <span className="mt-1 inline-block text-[10px] text-warning">{t("phase3.stalePrice")}</span>}{site.hasNonComparablePrices && <span className="mt-1 block text-[10px] text-muted-foreground">{t("phase3.referencePrice")}</span>}</div>}
               <Separator />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -181,7 +181,7 @@ export function SiteComparison({ sites, locale, importActions }: ResultsProps) {
                   />
                   <SiteName site={site} locale={locale} />
                 </div>
-                {site.modelCount > 0 && <p className="mt-1 pl-10 text-[10px] tabular-nums text-muted-foreground">{site.lowestComparableInput ? t("cardModelsWithPrice", { count: site.modelCount, price: new Intl.NumberFormat(getLocaleByCode(locale)?.formattingLocale ?? locale, { style: "currency", currency: site.lowestComparableInput.currency, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(site.lowestComparableInput.amount) }) : t("cardModelsOnly", { count: site.modelCount })}</p>}
+                {site.modelCount > 0 && <div className="mt-1 pl-10"><p className="text-[10px] tabular-nums text-muted-foreground">{site.lowestComparableInput ? t("cardModelsWithPrice", { count: site.modelCount, price: new Intl.NumberFormat(getLocaleByCode(locale)?.formattingLocale ?? locale, { style: "currency", currency: site.lowestComparableInput.currency, minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(site.lowestComparableInput.amount) }) : t("cardModelsOnly", { count: site.modelCount })}</p>{site.lowestComparableInput?.age === "outdated" && <span className="text-[10px] text-warning">{t("phase3.stalePrice")}</span>}{site.hasNonComparablePrices && <span className="ml-2 text-[10px] text-muted-foreground">{t("phase3.referencePrice")}</span>}</div>}
               </TableCell>
               <TableCell className="px-3">
                 <CopyControl

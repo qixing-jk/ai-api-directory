@@ -166,6 +166,14 @@
     "emptyTitle": "No sites match these filters",
     "emptyDescription": "Try another keyword or remove filters to browse the published directory.",
     "searchModels": "Search “{query}” in Models",
+    "phase3": {
+      "region": "Filter and sort sites", "filters": "Filters", "drawerDescription": "Filter published sites by category, Hub support, price, and model capabilities.",
+      "price": "Comparable USD starting price", "allPrices": "Any price", "capabilities": "Model capabilities", "capHint": "Sites must support every selected capability.",
+      "stalePrice": "Price observed over 90 days ago", "referencePrice": "Includes pricing that cannot be compared directly",
+      "sort": "Sort", "clearAll": "Clear all", "reset": "Reset", "apply": "{count, plural, one {Show # site} other {Show # sites}}", "count": "Showing {filtered} of {total} published sites", "emptyRemovePrice": "{count, plural, one {Remove price filter (# match)} other {Remove price filter (# matches)}}",
+      "priceTiers": { "free": "Free ($0)", "budget": "Budget ≤ $0.50/1M", "standard": "$0.50–$2/1M", "premium": "Over $2/1M" },
+      "sorts": { "recommended": "Recommended", "updated_desc": "Recently updated", "price_asc": "Lowest starting price", "models_desc": "Most models", "hub_desc": "Hub support first" }
+    },
     "initializingTitle": "The directory is being initialized",
     "initializingDescription": "There are no reviewed, published sites yet.",
     "clear": "Clear all filters",
@@ -396,7 +404,17 @@
     "copiedRouteId": "Route ID copied",
     "notComparable": "Not directly comparable",
     "sort": { "label": "Sort by", "sites": "Most sites", "input": "Lowest input price", "context": "Largest context", "observed": "Recently observed" },
-    "columns": { "model": "Model", "sites": "Sites", "input": "Input price / 1M", "output": "Output price / 1M", "outputContext": "Output / context" },
+    "filters": {
+      "regionLabel": "Filter and sort models", "drawerButton": "Filters", "drawerDescription": "Filter by family, capabilities, price, context, and comparability.",
+      "family": "Model family", "all": "All", "allFamilies": "All families", "allPrices": "Any price", "allContexts": "Any context", "capabilities": "Capabilities", "price": "Input price (comparable USD)",
+      "context": "Context window", "sort": "Sort", "clearAll": "Clear all", "reset": "Reset", "apply": "{count, plural, one {Show # model} other {Show # models}}", "emptyRemovePrice": "{count, plural, one {Remove price filter (# match)} other {Remove price filter (# matches)}}", "emptyIncludeNonComparable": "Include non-comparable and unpriced ({count})",
+      "count": "Showing {filtered} of {total} models", "andHint": "Models must support every selected capability.",
+      "removeFilter": "Remove {value} filter",
+      "priceTiers": { "free": "Free ($0)", "budget": "Budget ≤ $0.50/1M", "standard": "$0.50–$2/1M", "premium": "Over $2/1M" },
+      "contexts": { "lt_32k": "< 32K", "gte_32k": "≥ 32K", "gte_128k": "≥ 128K", "gte_1m": "≥ 1M" }
+    },
+    "columns": { "model": "Model", "sites": "Sites", "input": "Input price / 1M", "output": "Output price / 1M", "outputContext": "Output / context", "context": "Context window" },
+    "extraCurrencies": "Also quoted in {currencies}", "contextTokens": "tokens",
     "comparableOfferCount": "{count, plural, one {# comparable offer} other {# comparable offers}}",
     "directory": "Directory",
     "compare": {"comparableSection": "Comparable token pricing (per 1M tokens)", "unitLabel": "per 1M tokens", "referenceSection": "Other billing units and unpriced offers", "currencyAll": "All currencies", "lowestInput": "Lowest input", "lowestOutput": "Lowest output", "comparableSites": "Comparable sites", "additionalCurrencies": "Other currencies: {currencies}", "siteColumn": "Site", "billingColumn": "Billing and evidence", "actionColumn": "Actions", "notComparable": "Not directly comparable", "lowest": "Lowest", "lowestStale": "Lowest · older", "lowestRecent": "Lowest recent", "allOutdatedNotice": "All comparable observations are over 90 days old. Confirm current rates in each site's console before use.", "sort": {"label": "Sort by", "input": "Input price", "output": "Output price", "blended": "Blended estimate", "observed": "Latest observation"}, "latestObservation": "Latest observation", "singleSiteNotice": "Only one published site currently lists this model.", "allNonComparableNotice": "Published offers use different billing units or have no public token prices, so they cannot be ranked directly.", "staleAging": ">30d", "staleOutdated": "Outdated (>90d)", "details": "Details", "exportToHub": "Export to Hub"},

@@ -18,6 +18,7 @@ const navigation = vi.hoisted(() => ({ query: "" }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(navigation.query),
   usePathname: () => "/en",
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("~/i18n/navigation", () => ({
   Link: ({

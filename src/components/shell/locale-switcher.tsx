@@ -30,7 +30,11 @@ export function LocaleSwitcher({
     ? { pathname: "/sites/[slug]" as const, params: { slug: params.slug } }
     : pathname === "/models/[modelKey]" && params.modelKey
       ? { pathname: "/models/[modelKey]" as const, params: { modelKey: params.modelKey } }
-      : pathname === "/models" ? { pathname: "/models" as const, query: Object.fromEntries(searchParams.entries()) } : "/";
+      : pathname === "/models"
+        ? { pathname: "/models" as const, query: Object.fromEntries(searchParams.entries()) }
+        : pathname === "/"
+          ? { pathname: "/" as const, query: Object.fromEntries(searchParams.entries()) }
+          : "/";
   const currentLocaleDefinition = getLocaleByCode(currentLocale);
   const currentLocaleLabel =
     currentLocaleDefinition?.nativeLabel ?? currentLocale;

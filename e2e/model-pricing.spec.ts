@@ -185,7 +185,6 @@ test("catalog sorts known context windows first from largest to smallest", async
   await page.goto("/en/models");
   const sort = page.getByTestId(modelTestIds.catalogSort);
   await sort.selectOption("context_desc");
-  await page.locator("main form").getByRole("button").click();
   await expect(page).toHaveURL(/[?&]sort=context_desc(?:&|$)/);
   await expect(sort).toHaveValue("context_desc");
   const rows = page.locator("main a[href*='/models/']");
@@ -198,7 +197,6 @@ test("catalog sorts by each model's latest observation and places missing observ
   await page.goto("/en/models");
   const sort = page.getByTestId(modelTestIds.catalogSort);
   await sort.selectOption("observed_desc");
-  await page.locator("main form").getByRole("button").click();
   await expect(page).toHaveURL(/[?&]sort=observed_desc(?:&|$)/);
   await expect(sort).toHaveValue("observed_desc");
   const rows = page.locator("main a[href*='/models/']");
@@ -207,6 +205,70 @@ test("catalog sorts by each model's latest observation and places missing observ
   await expect(rows.nth(-3)).toHaveAttribute("href", "/en/models/aging-observation");
   await expect(rows.nth(-2)).toHaveAttribute("href", "/en/models/outdated-observation");
   await expect(rows.last()).toHaveAttribute("href", "/en/models/gpt-no-price");
+});
+
+test("catalog search follows soft navigation and browser history", async ({ page }) => {
+  await page.goto("/en/models");
+  const search = page.getByTestId(modelTestIds.search);
+  const navigationStart = await page.evaluate(() => performance.timeOrigin);
+  await search.fill("gpt-4-1-mini");
+  await expect(page).toHaveURL("/en/models?q=gpt-4-1-mini");
+  await expect(page.getByTestId(modelTestIds.filteredRow)).toHaveAttribute("href", "/en/models/gpt-4-1-mini");
+
+  await page.locator('nav:visible a[href="/en/models"]').click();
+  await expect(page).toHaveURL("/en/models");
+  await expect(search).toHaveValue("");
+  await expect(page.getByTestId(modelTestIds.removeFilter("q"))).toHaveCount(0);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(navigationStart);
+
+  await page.goBack();
+  await expect(search).toHaveValue("gpt-4-1-mini");
+  await page.goForward();
+  await expect(search).toHaveValue("");
+  await expect(page).toHaveURL("/en/models");
+});
+
+test("clearing all model filters discards a pending search", async ({ page }) => {
+  await page.goto("/en/models");
+  await page.getByTestId(modelTestIds.capabilityOption("vision")).click();
+  await expect(page).toHaveURL("/en/models?cap=vision");
+
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  const search = page.getByTestId(modelTestIds.search);
+  await search.fill("gpt-4-1-mini");
+  await page.getByTestId(modelTestIds.clearAll).click();
+  await expect(page).toHaveURL("/en/models");
+  await page.clock.runFor(250);
+
+  await expect(page).toHaveURL("/en/models");
+  await expect(search).toHaveValue("");
+});
+
+test("model filters stay draft in the mobile sheet until submitted and share in the URL", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/models");
+  const search = page.getByTestId(modelTestIds.search);
+  await expect(search.locator("..").locator("kbd")).toBeHidden();
+  await page.getByRole("heading", { level: 1 }).click();
+  await page.keyboard.press("/");
+  await expect(search).toBeFocused();
+  await search.blur();
+  await page.getByTestId(modelTestIds.filterDrawerTrigger).click();
+  await page.getByRole("dialog").getByTestId(modelTestIds.capabilityOption("vision")).click();
+  await expect(page).toHaveURL("/en/models");
+  await page.screenshot({ path: join(process.cwd(), "playwright-report", "phase3-models", "model-filter-drawer-390.png"), fullPage: true, animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL("/en/models");
+  await page.getByTestId(modelTestIds.filterDrawerTrigger).click();
+  await page.getByRole("dialog").getByTestId(modelTestIds.capabilityOption("vision")).click();
+  await page.getByRole("dialog").getByTestId(modelTestIds.priceOption("budget")).click();
+  await page.getByRole("dialog").getByTestId(modelTestIds.contextOption("gte_128k")).click();
+  await page.getByTestId(modelTestIds.filterApply).click();
+  await expect(page).toHaveURL(/cap=vision&price=budget&ctx=gte_128k$/);
+  await expect(page.getByTestId(modelTestIds.filteredRow)).toHaveAttribute("href", "/en/models/gpt-4-1-mini");
+  await page.screenshot({ path: join(process.cwd(), "playwright-report", "phase3-models", "model-filtered-390.png"), fullPage: true, animations: "disabled" });
 });
 
 test("renders and exports an approved model price in localized, dark, and mobile views", async ({
@@ -284,13 +346,28 @@ test("model catalog and comparison routes render published fixture observations"
   const phase3 = join(process.cwd(), "playwright-report", "phase3-models");
   await mkdir(phase3, { recursive: true });
   await page.goto("/en/models");
-  await expect(page.locator("form")).not.toHaveAttribute("action", "");
+  await expect(page.getByTestId(modelTestIds.search)).toBeVisible();
+  await expect(page.getByTestId(modelTestIds.comparableOnly)).toBeVisible();
+  await expect(page.getByTestId(modelTestIds.family).locator("option").first()).toHaveText("All families");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Compare model pricing");
   await expect(page.getByText("GPT-4.1 mini")).toBeVisible();
   const catalogRows = page.locator("main a[href*='/models/']");
   await expect(catalogRows.first()).toContainText("Mixed currency model");
   await expect(page.locator('main a[href="/en/models/gpt-4-1-mini"]')).toContainText("$0.40–$0.80 / 1M");
+  await page.goto("/en/models?price=budget");
+  await expect(page.locator('main a[href="/en/models/gpt-4-1-mini"]')).toBeVisible();
+  await page.goto("/en/models?price=premium");
+  await expect(page.locator('main a[href="/en/models/gpt-4-1-mini"]')).toHaveCount(0);
+  await page.goto("/en/models");
   await expect(page.getByTestId(modelTestIds.catalogSort)).toHaveValue("sites_desc");
+  expect(await page.getByTestId(modelTestIds.catalogSort).evaluate((sort) => {
+    const toolbar = sort.closest("section")!.querySelector(":scope > div")!;
+    return toolbar.getBoundingClientRect().right - sort.parentElement!.parentElement!.getBoundingClientRect().right;
+  })).toBeLessThan(8);
+  expect(await page.getByTestId(modelTestIds.catalogSort).evaluate((sort, searchId) => {
+    const search = document.querySelector(`[data-testid="${searchId}"]`)!;
+    return Math.abs(sort.getBoundingClientRect().y - search.getBoundingClientRect().y);
+  }, modelTestIds.search)).toBeLessThan(1);
   await expect(catalogRows.first()).toBeVisible();
   await page.goto("/en/models?sort=input_asc");
   await expect(page.getByTestId(modelTestIds.catalogSort)).toHaveValue("input_asc");
@@ -304,11 +381,43 @@ test("model catalog and comparison routes render published fixture observations"
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Compare model pricing");
   await expect(page.locator("main a[href*='/models/']").first()).toBeVisible();
   await page.screenshot({ path: join(phase3, "model-catalog.png"), fullPage: true, animations: "disabled" });
+  await page.locator("html").evaluate((element) => element.classList.add("dark"));
+  await page.screenshot({ path: join(phase3, "model-catalog-dark.png"), fullPage: true, animations: "disabled" });
+  await page.locator("html").evaluate((element) => element.classList.remove("dark"));
+  await page.goto("/zh-cn/models");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("按模型对比价格");
+  await expect(page.getByTestId(modelTestIds.filteredRow).first()).toBeVisible();
+  await page.screenshot({ path: join(phase3, "model-catalog-zh-cn.png"), fullPage: true, animations: "disabled" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/models");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Compare model pricing");
+  const searchBounds = await page.getByTestId(modelTestIds.search).boundingBox();
+  expect(searchBounds!.width).toBeGreaterThan(340);
+  await page.getByTestId(modelTestIds.filterDrawerTrigger).click();
+  const modelDialog = page.getByRole("dialog");
+  const modelDialogBounds = await modelDialog.boundingBox();
+  expect(modelDialogBounds!.height).toBeLessThanOrEqual(844 * 0.65 + 1);
+  expect(await modelDialog.getByTestId(modelTestIds.capabilityOption("vision")).evaluate((button) => Number.parseFloat(getComputedStyle(button).height))).toBeGreaterThanOrEqual(36);
+  await page.screenshot({ path: join(phase3, "model-filter-drawer-390.png"), fullPage: true, animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/en/models?q=no-such-published-model");
   const filteredEmpty = page.getByTestId(modelTestIds.catalogFilteredEmpty);
   await expect(filteredEmpty.getByRole("heading", { level: 2 })).toHaveText("No models match these filters");
   await expect(page.getByTestId(modelTestIds.catalogGlobalEmpty)).toHaveCount(0);
   await page.screenshot({ path: join(phase3, "model-catalog-empty-search.png"), fullPage: true, animations: "disabled" });
+  await page.getByTestId(modelTestIds.removeFilter("q")).click();
+  await expect(page).toHaveURL("/en/models");
+  await page.waitForTimeout(350);
+  await expect(page).toHaveURL("/en/models");
+
+  await page.goto("/en/models?q=Model%20without%20published%20price&price=budget");
+  const priceRecovery = page.getByTestId(modelTestIds.catalogFilteredEmpty).getByRole("button", { name: /Remove price filter/ });
+  await expect(priceRecovery).toBeVisible();
+  await page.screenshot({ path: join(phase3, "model-price-relaxation.png"), fullPage: true, animations: "disabled" });
+  await priceRecovery.click();
+  await expect(page).toHaveURL(/q=Model(?:%20|\+)without(?:%20|\+)published(?:%20|\+)price$/);
+  await expect(page.getByTestId(modelTestIds.filteredRow)).toHaveCount(1);
 
   await page.goto("/en/models/gpt-4-1-mini");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("GPT-4.1 mini");
@@ -410,6 +519,7 @@ test("model catalog and comparison routes render published fixture observations"
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.getByTestId(ids.row).first()).toBeVisible();
   await expect(page.getByTestId(ids.results)).toContainText("Input from");
+  await expect(page.getByTestId(ids.results).getByText("Price observed over 90 days ago")).toHaveCount(0);
   await page.screenshot({ path: join(phase3, "site-cards-with-pricing.png"), fullPage: true, animations: "disabled" });
   expect(consoleErrors).toEqual([]);
 });

@@ -1,4 +1,4 @@
-import { isDirectlyComparableOffer, classifyObservationFreshness, selectPrimaryCurrency, sortComparableOffers, sortReferenceOffers, type ModelOfferSortMode } from "~/domain/directory/model-pricing";
+import { isDirectlyComparableOffer, classifyObservationFreshness, selectPrimaryCurrency, sortComparableOffers, sortReferenceOffers, summarizeDirectoryPrices, type ModelOfferSortMode } from "~/domain/directory/model-pricing";
 import { loadPublicDirectory } from "./published-source";
 import type { ModelCatalogItemViewModel, ModelOfferViewModel, ModelComparisonViewModel } from "~/view-models/models";
 
@@ -18,6 +18,7 @@ export async function readModelCatalog(): Promise<{ items: ModelCatalogItemViewM
     const currencies = [...new Set(comparableOffers.map((offer) => offer.model.price!.currency))];
     const currency = selectPrimaryCurrency(comparableOffers.map((offer) => offer.model.price!.currency));
     const comparable = offers.filter((offer) => offer.comparable && offer.model.price!.currency === currency);
+    const pricing = summarizeDirectoryPrices(offers.flatMap(({ model }) => model.price ? [model.price] : []), directory.generatedAt);
     const contexts = offers.flatMap(({ model }) => model.contextWindow ? [model.contextWindow] : []);
     const inputs = comparable.flatMap(({ model }) => model.price?.inputPer1M === undefined ? [] : [model.price.inputPer1M]);
     const outputs = comparable.flatMap(({ model }) => model.price?.outputPer1M === undefined ? [] : [model.price.outputPer1M]);
@@ -43,10 +44,11 @@ export async function readModelCatalog(): Promise<{ items: ModelCatalogItemViewM
       contextWindowMax: contexts.length ? Math.max(...contexts) : undefined,
       inputRange: inputs.length && currency ? { min: Math.min(...inputs), max: Math.max(...inputs), currency } : undefined,
       outputRange: outputs.length && currency ? { min: Math.min(...outputs), max: Math.max(...outputs), currency } : undefined,
-      lowestInput: inputs.length && currency ? { amount: Math.min(...inputs), currency } : undefined,
+      lowestInput: pricing.lowestComparableInput,
       lowestOutput: outputs.length && currency ? { amount: Math.min(...outputs), currency } : undefined,
       contextWindow: Math.max(...offers.flatMap(({ model }) => model.contextWindow ? [model.contextWindow] : [0])) || undefined,
       latestObservedAt,
+      pricing,
       searchText: `${first.displayName} ${modelKey} ${first.family} ${offers.map(({ site, model }) => `${site.name} ${model.routeModelId}`).join(" ")}`.toLowerCase(),
     } satisfies ModelCatalogItemViewModel;
   }).sort((a, b) => b.siteCount - a.siteCount || b.comparableCount - a.comparableCount || a.displayName.localeCompare(b.displayName));

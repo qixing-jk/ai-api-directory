@@ -166,6 +166,14 @@
     "emptyTitle": "没有符合当前条件的站点",
     "emptyDescription": "当前条件未匹配到已发布站点，请更换关键词或清除筛选。",
     "searchModels": "去模型比价中搜索「{query}」",
+    "phase3": {
+      "region": "筛选与排序站点", "filters": "筛选", "drawerDescription": "按业务分类、Hub 兼容度、起价与模型能力筛选公开站点。",
+      "price": "可比美元起价", "allPrices": "全部价格", "capabilities": "模型能力", "capHint": "站点需同时支持所有已选能力。",
+      "stalePrice": "起价观测超过 90 天", "referencePrice": "含不可直接比较的参考报价",
+      "sort": "排序", "clearAll": "清除全部", "reset": "重置", "apply": "{count, plural, one {查看 # 个站点} other {查看 # 个站点}}", "count": "显示 {filtered} / 共 {total} 个已发布站点", "emptyRemovePrice": "移除价格区间限制（{count} 个匹配结果）",
+      "priceTiers": { "free": "免费 ($0)", "budget": "经济 ≤ $0.50/1M", "standard": "$0.50–$2/1M", "premium": "高于 $2/1M" },
+      "sorts": { "recommended": "默认推荐", "updated_desc": "最近更新", "price_asc": "最低可比起价", "models_desc": "模型数量最多", "hub_desc": "Hub 兼容优先" }
+    },
     "initializingTitle": "目录正在初始化",
     "initializingDescription": "目前暂无已审核发布的公开站点数据。",
     "clear": "清除所有筛选",
@@ -396,7 +404,17 @@
     "copiedRouteId": "已复制路由 ID",
     "notComparable": "暂不可直接比价",
     "sort": { "label": "排序方式", "sites": "站点数量最多", "input": "最低输入价", "context": "最大上下文", "observed": "最近观测" },
-    "columns": { "model": "模型", "sites": "站点数", "input": "输入价格 / 100 万", "output": "输出价格 / 100 万", "outputContext": "输出价格 / 上下文" },
+    "filters": {
+      "regionLabel": "筛选与排序模型", "drawerButton": "筛选", "drawerDescription": "按系列、能力、输入价格、上下文与可比性筛选模型。",
+      "family": "模型系列", "all": "全部", "allFamilies": "全部系列", "allPrices": "全部价格", "allContexts": "全部上下文", "capabilities": "模型能力", "price": "输入价格（可比 USD）",
+      "context": "上下文窗口", "sort": "排序", "clearAll": "清除全部", "reset": "重置", "apply": "查看 {count} 个模型", "emptyRemovePrice": "移除价格区间限制（{count} 个）", "emptyIncludeNonComparable": "包含非可比与无公开价模型（{count} 个）",
+      "count": "显示 {filtered} / 共 {total} 个模型", "andHint": "模型需同时具备所有已选能力。",
+      "removeFilter": "移除筛选：{value}",
+      "priceTiers": { "free": "免费 ($0)", "budget": "经济 ≤ $0.50/1M", "standard": "$0.50–$2/1M", "premium": "高于 $2/1M" },
+      "contexts": { "lt_32k": "< 32K", "gte_32k": "≥ 32K", "gte_128k": "≥ 128K", "gte_1m": "≥ 1M" }
+    },
+    "columns": { "model": "模型", "sites": "站点数", "input": "输入价格 / 100 万", "output": "输出价格 / 100 万", "outputContext": "输出价格 / 上下文", "context": "上下文窗口" },
+    "extraCurrencies": "另有币种报价：{currencies}", "contextTokens": "Token",
     "comparableOfferCount": "{count} 条可比报价",
     "directory": "站点目录",
     "compare": {"comparableSection": "可直接比价（每 100 万 Token）", "unitLabel": "每 100 万 Token", "referenceSection": "其他计费方式与无公开价格（不可直接比价）", "currencyAll": "全部币种", "lowestInput": "最低输入价", "lowestOutput": "最低输出价", "comparableSites": "可比站点", "additionalCurrencies": "其他币种报价：{currencies}", "siteColumn": "站点", "billingColumn": "计费与证据", "actionColumn": "操作", "notComparable": "不可直接比价", "lowest": "最低", "lowestStale": "最低 · 观测较旧", "lowestRecent": "近期最低", "allOutdatedNotice": "当前所有可比价格观测均已超过 90 天，使用前请在站点控制台核对最新费率。", "sort": {"label": "排序方式", "input": "输入价格", "output": "输出价格", "blended": "综合参考价", "observed": "最近观测"}, "latestObservation": "最近观测", "singleSiteNotice": "目前仅有 1 个已发布站点收录此模型。", "allNonComparableNotice": "已发布报价计费方式不统一或暂无公开 Token 价格，暂不支持直接排序。", "staleAging": ">30 天", "staleOutdated": "较久未更新（>90 天）", "details": "站点详情", "exportToHub": "导出到 Hub"},

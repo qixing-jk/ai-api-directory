@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useSearchParams } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import {
@@ -22,16 +22,17 @@ import {
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "~/components/ui/dialog";
 import type { LocaleCode } from "~/i18n/locales";
 import type { DirectoryViewModel } from "~/view-models/directory";
+import { siteFilterQuery, normalizeCapabilities, type SiteDirectoryFilters } from "~/contracts/public/directory-filters";
+import { filterDirectorySites, sortDirectorySites } from "~/domain/directory/model-pricing";
 import { DirectorySearch } from "./directory-search";
 import { AppLink } from "~/components/navigation/app-link";
 import { SiteCards, SiteComparison } from "./directory-results";
 import { categoryOptions, hubOptions } from "./filter-options";
 import { JsonDownload } from "./json-download";
 import { directoryTestIds as ids } from "./test-ids";
-
-const filterKeys = ["q", "type", "hub"] as const;
 
 function DirectoryFilter({
   filter,
@@ -91,45 +92,63 @@ export function DirectoryBrowser({
   const home = useTranslations("PublicHome");
   const params = useSearchParams();
   const pathname = usePathname();
-  const query = params.get("q") ?? "";
-  const category = params.get("type") ?? "";
-  const hub = params.get("hub") ?? "";
-  const view = params.get("view") === "table" ? "table" : "grid";
-  const active = filterKeys.flatMap((key) => {
-    const value = params.get(key);
-    if (!value) return [];
-    const label =
-      key === "type" && categoryOptions.some((option) => option === value)
-        ? t(`categories.${value}`)
-        : key === "hub" && hubOptions.some((option) => option === value)
-          ? t(`hub.${value}`)
-          : value;
-    return [{ key, label }];
-  });
-  const keyword = query.trim().toLowerCase();
-  const sites = model.sites.filter(
-    (site) =>
-      (!keyword || site.searchText.includes(keyword)) &&
-      (!category || site.category === category) &&
-      (!hub || site.hubSupport === hub),
-  );
-  const modelSearchHit = Boolean(keyword) && model.sites.some((site) => site.searchText.includes(keyword) && site.modelCount > 0);
+  const filters = useMemo(() => siteFilterQuery.read(new URLSearchParams(params.toString())), [params]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [draft, setDraft] = useState<SiteDirectoryFilters | null>(null);
+  const [searchResetKey, setSearchResetKey] = useState(0);
+  const query = filters.q;
+  const category = filters.type;
+  const hub = filters.hub;
+  const view = filters.view;
+  const facets = useMemo(() => filterDirectorySites(model.sites, filters), [filters, model.sites]);
+  const sites = sortDirectorySites(facets, filters.sort);
+  const active = [
+    filters.q && { key: "q", label: filters.q },
+    filters.type && { key: "type", label: t(`categories.${filters.type}`) },
+    filters.hub && { key: "hub", label: t(`hub.${filters.hub}`) },
+    filters.price && { key: "price", label: t(`phase3.priceTiers.${filters.price}`) },
+    ...filters.cap.map((cap, index) => ({ key: `cap:${index}`, label: t.has(`modelCapabilities.${cap}`) ? t(`modelCapabilities.${cap}`) : cap })),
+  ].filter(Boolean) as { key: string; label: string }[];
+  useEffect(() => {
+    const current = new URLSearchParams(window.location.search);
+    const canonical = siteFilterQuery.write(current, filters).toString();
+    if (canonical !== current.toString()) {
+      const url = `${pathname}${canonical ? `?${canonical}` : ""}`;
+      window.history.replaceState(null, "", url);
+    }
+  }, [filters, pathname]);
+  const modelSearchHit = sites.length === 0 && Boolean(query.trim());
+  const withoutPriceCount = filters.price ? filterDirectorySites(model.sites, { ...filters, price: "" }).length : 0;
 
   function navigate(
-    updates: Partial<Record<(typeof filterKeys)[number] | "view", string>>,
+    updates: Partial<Record<"q" | "type" | "hub" | "price" | "cap" | "sort" | "view", string>>,
+    replace = false,
   ) {
-    const next = new URLSearchParams(params.toString());
-    for (const [key, value] of Object.entries(updates)) {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    }
+    const patch = { ...updates } as Record<string, string>;
+    const nextFilters = { ...filters, ...patch } as SiteDirectoryFilters;
+    if (updates.cap !== undefined) nextFilters.cap = updates.cap ? normalizeCapabilities(updates.cap.split(",")) : [];
+    const next = siteFilterQuery.write(new URLSearchParams(params.toString()), nextFilters);
     if (next.toString() !== params.toString()) {
-      window.history.pushState(
+      window.history[replace ? "replaceState" : "pushState"](
         null,
         "",
         `${pathname}${next.size ? `?${next}` : ""}`,
       );
     }
+  }
+
+  function clearAllFilters() {
+    setSearchResetKey((key) => key + 1);
+    navigate({ q: "", type: "", hub: "", price: "", cap: "", sort: "" });
+  }
+
+  function removeFilter(key: string) {
+    if (key.startsWith("cap:")) navigate({ cap: filters.cap.filter((_, index) => index !== Number(key.slice(4))).join(",") });
+    else navigate({ [key]: "" });
+    window.requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLButtonElement>(`[data-testid="${ids.clearAll}"]`) ?? document.querySelector<HTMLInputElement>(`[data-testid="${ids.search}"]`);
+      target?.focus();
+    });
   }
 
   const empty = (
@@ -152,18 +171,21 @@ export function DirectoryBrowser({
         data-testid={model.sites.length ? ids.clear : ids.retry}
         onClick={() =>
           model.sites.length
-            ? navigate({ q: "", type: "", hub: "" })
+            ? clearAllFilters()
             : window.location.reload()
         }
       >
         {t(model.sites.length ? "clear" : "refresh")}
       </Button>
+      {withoutPriceCount > 0 && (
+        <Button type="button" variant="outline" onClick={() => navigate({ price: "" })}>{t("phase3.emptyRemovePrice", { count: withoutPriceCount })}</Button>
+      )}
       {modelSearchHit && (
         <AppLink
           href={{ pathname: "/models", query: { q: query.trim() } }}
           locale={locale}
           data-testid={ids.modelSearch}
-          className="inline-flex text-sm font-medium text-brand hover:underline"
+          className="inline-flex text-sm font-medium text-focus hover:underline"
         >
           {t("searchModels", { query: query.trim() })} →
         </AppLink>
@@ -191,10 +213,10 @@ export function DirectoryBrowser({
         <p className="mx-auto mt-4 max-w-lg text-sm leading-6 text-pretty text-muted-foreground sm:text-base">
           {home("description")}
         </p>
-        <DirectorySearch query={query} onSearch={(q) => navigate({ q })} />
+        <DirectorySearch key={searchResetKey} query={query} onSearch={(q, replace) => navigate({ q }, replace)} />
       </section>
       <section
-        aria-label={t("resultsLabel")}
+        aria-label={t("phase3.region")}
         className="mx-auto w-full max-w-[76rem] px-4 pb-14 sm:px-6"
       >
         <Tabs
@@ -205,7 +227,7 @@ export function DirectoryBrowser({
           }
         >
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-y py-3.5">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="hidden flex-wrap items-center gap-2 md:flex">
               <ListFilter
                 aria-hidden="true"
                 className="mr-0.5 size-4 text-muted-foreground"
@@ -236,10 +258,21 @@ export function DirectoryBrowser({
                 ]}
                 onChange={(hub) => navigate({ hub })}
               />
+              <label className="sr-only" htmlFor="directory-price-select">{t("phase3.price")}</label>
+              <select id="directory-price-select" data-testid={ids.price} aria-label={t("phase3.price")} value={filters.price} onChange={(event) => navigate({ price: event.target.value })} className="h-9 rounded-md border bg-surface px-2 text-xs text-foreground">
+                <option value="">{t("phase3.allPrices")}</option>
+                {(["free", "budget", "standard", "premium"] as const).map((tier) => <option key={tier} value={tier}>{t(`phase3.priceTiers.${tier}`)}</option>)}
+              </select>
+              <fieldset className="flex flex-wrap items-center gap-1.5" aria-label={t("phase3.capabilities")}>
+                {normalizeCapabilities(model.sites.flatMap((site) => site.capabilities)).map((cap) => <Button key={cap} type="button" size="sm" variant={filters.cap.includes(cap) ? "default" : "outline"} aria-pressed={filters.cap.includes(cap)} data-testid={ids.filterOptionFor("cap", cap)} onClick={() => navigate({ cap: filters.cap.includes(cap) ? filters.cap.filter((value) => value !== cap).join(",") : normalizeCapabilities([...filters.cap, cap]).join(",") })}>{t.has(`modelCapabilities.${cap}`) ? t(`modelCapabilities.${cap}`) : cap}</Button>)}
+              </fieldset>
             </div>
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 sm:gap-x-3">
+              <label className="flex h-9 items-center gap-2 rounded-md border bg-surface px-2 text-xs"><span className="sr-only">{t("phase3.sort")}</span><select data-testid={ids.sort} aria-label={t("phase3.sort")} className="bg-surface text-foreground" value={filters.sort} onChange={(event) => navigate({ sort: event.target.value })}>{(["recommended", "updated_desc", "price_asc", "models_desc", "hub_desc"] as const).map((sort) => <option key={sort} value={sort}>{t(`phase3.sorts.${sort}`)}</option>)}</select></label>
+              <Button type="button" variant="outline" className="md:hidden" data-testid={ids.drawerTrigger} onClick={() => { setDraft(filters); setDrawerOpen(true); }}>{t("phase3.filters")}{active.length > 0 && <span className="font-mono">{active.length}</span>}</Button>
               <p
                 role="status"
+                data-testid={ids.resultCount}
                 className="basis-full font-mono text-xs text-muted-foreground tabular-nums sm:basis-auto"
               >
                 {t("count", { count: sites.length })}
@@ -288,7 +321,7 @@ export function DirectoryBrowser({
                   className="max-w-full rounded-full border bg-surface-muted/60"
                   data-testid={ids.removeFilter(key)}
                   aria-label={t("removeFilter", { value: label })}
-                  onClick={() => navigate({ [key]: "" })}
+                  onClick={() => removeFilter(key)}
                 >
                   <span className="truncate">{label}</span>
                   <X
@@ -297,13 +330,14 @@ export function DirectoryBrowser({
                   />
                 </Button>
               ))}
+                <Button type="button" variant="ghost" size="sm" data-testid={ids.clearAll} onClick={clearAllFilters}>{t("phase3.clearAll")}</Button>
             </div>
           )}
           {(["grid", "table"] as const).map((mode) => (
             <TabsContent key={mode} value={mode} className="mt-5 min-w-0">
               {view === mode && (
                 <div
-                  key={JSON.stringify([query, category, hub])}
+                  key={JSON.stringify(filters)}
                   className="directory-reveal"
                 >
                   {sites.length === 0 ? (
@@ -327,6 +361,19 @@ export function DirectoryBrowser({
           ))}
         </Tabs>
       </section>
+      <Dialog open={drawerOpen} onOpenChange={(open) => { setDrawerOpen(open); if (!open) setDraft(null); }}>
+        {draft && <DialogContent showCloseButton={false} className="inset-x-0 top-auto bottom-0 flex max-h-[65dvh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-3 overflow-hidden rounded-b-none px-5 pb-[max(1rem,env(safe-area-inset-bottom))] md:hidden">
+          <DialogTitle>{t("phase3.filters")}</DialogTitle><DialogDescription>{t("phase3.drawerDescription")}</DialogDescription>
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto py-1">
+          <label className="grid gap-2 text-xs font-medium">{t("phase3.sort")}<select aria-label={t("phase3.sort")} data-testid="directory-drawer-sort" value={draft.sort} onChange={(event) => setDraft({ ...draft, sort: event.target.value as SiteDirectoryFilters["sort"] })} className="h-9 rounded-md border bg-surface px-2 text-sm text-foreground">{(["recommended", "updated_desc", "price_asc", "models_desc", "hub_desc"] as const).map((sort) => <option key={sort} value={sort}>{t(`phase3.sorts.${sort}`)}</option>)}</select></label>
+          <fieldset className="grid gap-2"><legend className="text-xs font-medium">{t("category")}</legend><div className="flex flex-wrap gap-2">{[["", t("allCategories")], ...categoryOptions.map((value) => [value, t(`categories.${value}`)])].map(([value, label]) => <Button key={value || "all"} type="button" className="h-9" size="sm" variant={draft.type === value ? "default" : "outline"} aria-pressed={draft.type === value} data-testid={ids.filterOptionFor("type", value || "all")} onClick={() => setDraft({ ...draft, type: value })}>{label}</Button>)}</div></fieldset>
+          <fieldset className="grid gap-2"><legend className="text-xs font-medium">{t("compatibility")}</legend><div className="flex flex-wrap gap-2">{[["", t("allCompatibility")], ...hubOptions.map((value) => [value, t(`hub.${value}`)])].map(([value, label]) => <Button key={value || "all"} type="button" className="h-9" size="sm" variant={draft.hub === value ? "default" : "outline"} aria-pressed={draft.hub === value} data-testid={ids.filterOptionFor("hub", value || "all")} onClick={() => setDraft({ ...draft, hub: value })}>{label}</Button>)}</div></fieldset>
+          <fieldset className="grid gap-2"><legend className="text-xs font-medium">{t("phase3.price")}</legend><div className="flex flex-wrap gap-2">{[["", t("phase3.allPrices")], ...(["free", "budget", "standard", "premium"] as const).map((value) => [value, t(`phase3.priceTiers.${value}`)])].map(([value, label]) => <Button key={value || "all"} type="button" className="h-9" size="sm" variant={draft.price === value ? "default" : "outline"} aria-pressed={draft.price === value} data-testid={ids.filterOptionFor("price", value || "all")} onClick={() => setDraft({ ...draft, price: value as SiteDirectoryFilters["price"] })}>{label}</Button>)}</div></fieldset>
+          <fieldset className="grid gap-2"><legend className="text-xs font-medium">{t("phase3.capabilities")}</legend><p className="text-xs text-muted-foreground">{t("phase3.capHint")}</p><div className="flex flex-wrap gap-2">{normalizeCapabilities(model.sites.flatMap((site) => site.capabilities)).map((cap) => <Button key={cap} type="button" className="h-9" size="sm" variant={draft.cap.includes(cap) ? "default" : "outline"} aria-pressed={draft.cap.includes(cap)} data-testid={ids.filterOptionFor("cap", cap)} onClick={() => setDraft({ ...draft, cap: draft.cap.includes(cap) ? draft.cap.filter((value) => value !== cap) : normalizeCapabilities([...draft.cap, cap]) })}>{t.has(`modelCapabilities.${cap}`) ? t(`modelCapabilities.${cap}`) : cap}</Button>)}</div></fieldset>
+          </div>
+          <div className="flex shrink-0 justify-between gap-2 border-t bg-surface py-3"><Button type="button" variant="outline" data-testid={ids.filterReset} onClick={() => setDraft({ ...draft, type: "", hub: "", price: "", cap: [] })}>{t("phase3.reset")}</Button><Button type="button" data-testid={ids.filterApply} onClick={() => { navigate({ type: draft.type, hub: draft.hub, price: draft.price, cap: draft.cap.join(","), sort: draft.sort }); setDrawerOpen(false); setDraft(null); }}>{t("phase3.apply", { count: filterDirectorySites(model.sites, draft).length })}</Button></div>
+        </DialogContent>}
+      </Dialog>
     </>
   );
 }

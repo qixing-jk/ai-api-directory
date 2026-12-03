@@ -13,7 +13,11 @@ export type DirectorySiteViewModel = {
   updatedAt: string;
   updatedDate: string;
   modelCount: number;
-  lowestComparableInput?: { amount: number; currency: string };
+  lowestComparableInput?: { amount: number; currency: string; age: "fresh" | "aging" | "outdated"; observedAt: string };
+  capabilities: string[];
+  comparableModelCount: number;
+  hasNonComparablePrices: boolean;
+  pricing: import("~/domain/directory/model-pricing").DirectoryPriceSummary;
 };
 
 export type DirectoryViewModel = {

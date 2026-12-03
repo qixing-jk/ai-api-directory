@@ -77,6 +77,14 @@ test("locale switching preserves the site detail route", async ({ page }) => {
   );
 });
 
+test("locale switching preserves shareable directory filters", async ({ page }) => {
+  await page.goto("/en?type=api_aggregator&sort=updated_desc");
+  await page.getByTestId(shellTestIds.localeMenuTrigger).click();
+  await page.getByTestId(shellTestIds.localeMenuOption("zh-cn")).click();
+  await expect(page).toHaveURL("/zh-cn?type=api_aggregator&sort=updated_desc");
+  await expect(page.getByTestId(ids.sort)).toHaveValue("updated_desc");
+});
+
 test("bridge defaults closed while offline JSON remains available", async ({
   page,
 }) => {
@@ -278,6 +286,68 @@ test("filters combine, survive reload and back, and clear from an empty result",
   await page.getByTestId(ids.clear).click();
   await expect(page).toHaveURL(/\/en$/);
   await expect(page.getByTestId(ids.row)).toHaveCount(8);
+});
+
+test("clearing all site filters discards a pending search", async ({ page }) => {
+  await page.goto("/en");
+  await page.getByTestId(ids.category).click();
+  await page.getByTestId(ids.filterOption("type", "inference_platform")).click();
+  await expect(page).toHaveURL("/en?type=inference_platform");
+
+  const now = Date.now();
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000);
+  const search = page.getByTestId(ids.search);
+  await search.fill("groq.com");
+  await page.getByTestId(ids.clearAll).click();
+  await expect(page).toHaveURL("/en");
+  await page.clock.runFor(250);
+
+  await expect(page).toHaveURL("/en");
+  await expect(search).toHaveValue("");
+});
+
+test("site filters draft in the 390px drawer and apply a shareable price-and-capability state", async ({ page }) => {
+  await mkdir(join(process.cwd(), "playwright-report", "phase3-models"), { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en");
+  await page.getByTestId(ids.drawerTrigger).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByTestId(ids.filterOptionFor("type", "api_aggregator")).click();
+  await expect(page).toHaveURL("/en");
+  await page.screenshot({ path: join(process.cwd(), "playwright-report", "phase3-models", "site-filter-drawer-390.png"), fullPage: true, animations: "disabled" });
+  await page.getByTestId(ids.filterApply).click();
+  await expect(page).toHaveURL(/type=api_aggregator$/);
+  await expect(page.getByTestId(ids.resultCount)).toContainText("1");
+});
+
+test("captures localized directory filter states and always offers model-search recovery", async ({ page }) => {
+  const report = join(process.cwd(), "playwright-report", "phase3-models");
+  await mkdir(report, { recursive: true });
+  await page.goto("/en?price=budget");
+  await expect(page.getByTestId(ids.removeFilter("price"))).toBeVisible();
+  await page.screenshot({ path: join(report, "site-filters-light.png"), fullPage: true, animations: "disabled" });
+  await page.locator("html").evaluate((element) => element.classList.add("dark"));
+  await page.screenshot({ path: join(report, "site-filters-dark.png"), fullPage: true, animations: "disabled" });
+  await page.locator("html").evaluate((element) => element.classList.remove("dark"));
+  await page.goto("/zh-cn?price=budget");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByTestId(ids.removeFilter("price"))).toBeVisible();
+  await page.screenshot({ path: join(report, "site-filters-zh-cn.png"), fullPage: true, animations: "disabled" });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en");
+  await page.getByTestId(ids.drawerTrigger).click();
+  const dialog = page.getByRole("dialog");
+  const bounds = await dialog.boundingBox();
+  expect(bounds!.height).toBeLessThanOrEqual(844 * 0.65 + 1);
+  expect(await dialog.getByTestId(ids.filterOptionFor("price", "budget")).evaluate((button) => Number.parseFloat(getComputedStyle(button).height))).toBeGreaterThanOrEqual(36);
+  await page.screenshot({ path: join(report, "site-filter-drawer-390.png"), fullPage: true, animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await page.goto("/en?q=unpublished-model-query");
+  await expect(page.getByTestId(ids.empty)).toBeVisible();
+  await expect(page.getByTestId(ids.modelSearch)).toHaveAttribute("href", "/en/models?q=unpublished-model-query");
+  await page.screenshot({ path: join(report, "site-search-empty-recovery.png"), fullPage: true, animations: "disabled" });
 });
 
 test("mobile pages fit the viewport and unknown sites have a localized recovery", async ({

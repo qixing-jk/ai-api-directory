@@ -20,11 +20,12 @@ export type ModelCatalogItemViewModel = {
   contextWindowMax?: number;
   inputRange?: { min: number; max: number; currency: string };
   outputRange?: { min: number; max: number; currency: string };
-  lowestInput?: { amount: number; currency: string };
+  lowestInput?: { amount: number; currency: string; age?: "fresh" | "aging" | "outdated" };
   lowestOutput?: { amount: number; currency: string };
   contextWindow?: number;
   latestObservedAt?: string;
   searchText: string;
+  pricing: import("~/domain/directory/model-pricing").DirectoryPriceSummary;
 };
 
 export type ModelComparisonCurrencyViewModel = {

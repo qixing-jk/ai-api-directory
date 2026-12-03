@@ -6,7 +6,7 @@ import type {
   SiteDetailViewModel,
 } from "~/view-models/directory";
 import { loadPublicDirectory } from "./published-source";
-import { isDirectlyComparableOffer, selectPrimaryCurrency } from "~/domain/directory/model-pricing";
+import { isDirectlyComparableOffer, summarizeDirectoryPrices } from "~/domain/directory/model-pricing";
 
 // Protocol labels describe the listed endpoints and come from their reviewed public docs.
 const endpointProtocols: Partial<
@@ -35,7 +35,7 @@ export async function readDirectoryViewModel(
       site,
       json: JSON.stringify({ ...directory, sites: [site] }, null, 2),
     })),
-    sites: directory.sites.map((site) => buildSiteViewModel(site, messages)),
+    sites: directory.sites.map((site) => buildSiteViewModel(site, messages, directory.generatedAt)),
   };
 }
 
@@ -75,8 +75,10 @@ export async function readSiteDetailViewModel(
 function buildSiteViewModel(
   site: PublicDirectorySiteDto,
   messages: Awaited<ReturnType<typeof loadMessages>>,
+  referenceAt = site.updatedAt,
 ) {
   const summaries: Record<string, string> = messages.Directory.summaries;
+  const pricing = summarizeDirectoryPrices((site.models ?? []).flatMap((model) => model.price ? [model.price] : []), referenceAt);
   return {
     slug: site.slug,
     name: site.name,
@@ -91,11 +93,10 @@ function buildSiteViewModel(
     updatedAt: site.updatedAt,
     updatedDate: site.updatedAt.slice(0, 10),
     modelCount: new Set((site.models ?? []).map((model) => model.modelKey)).size,
-    lowestComparableInput: (() => {
-      const prices = (site.models ?? []).flatMap((model) => isDirectlyComparableOffer(model.price) && model.price?.inputPer1M !== undefined ? [{ amount: model.price.inputPer1M, currency: model.price.currency }] : []);
-      const currency = selectPrimaryCurrency(prices.map((price) => price.currency));
-      const sameCurrency = prices.filter((price) => price.currency === currency);
-      return sameCurrency.length ? { amount: Math.min(...sameCurrency.map((price) => price.amount)), currency: currency! } : undefined;
-    })(),
+    lowestComparableInput: pricing.lowestComparableInput,
+    capabilities: [...new Set((site.models ?? []).flatMap((model) => model.capabilities))],
+    comparableModelCount: new Set((site.models ?? []).filter((model) => isDirectlyComparableOffer(model.price)).map((model) => model.modelKey)).size,
+    hasNonComparablePrices: (site.models ?? []).some((model) => Boolean(model.price) && !isDirectlyComparableOffer(model.price)),
+    pricing,
   };
 }
