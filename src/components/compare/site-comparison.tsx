@@ -412,6 +412,7 @@ function OneSiteGuide({
                 slug={choice.slug}
                 name={choice.name}
                 className="size-4 rounded-full border-0 text-[7px]"
+                compact
               />
               <span className="max-w-28 truncate">{choice.name}</span>
               <Plus className="size-3 text-muted-foreground" aria-hidden="true" />

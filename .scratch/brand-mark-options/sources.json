@@ -1,0 +1,173 @@
+[
+  {
+    "slug": "openai",
+    "name": "OpenAI",
+    "domain": "openai.com",
+    "homepage": "https://openai.com/",
+    "iconUrl": "https://openai.com/favicon.svg",
+    "iconStatus": 200,
+    "iconType": "image/svg+xml"
+  },
+  {
+    "slug": "anthropic",
+    "name": "Anthropic",
+    "domain": "anthropic.com",
+    "homepage": "https://www.anthropic.com/",
+    "iconUrl": "https://www.anthropic.com/favicon.ico",
+    "iconStatus": 200,
+    "iconType": "image/x-icon"
+  },
+  {
+    "slug": "google-gemini",
+    "name": "Google Gemini",
+    "domain": "ai.google.dev",
+    "homepage": "https://ai.google/",
+    "iconUrl": "https://ai.google/favicon.ico",
+    "iconStatus": 200,
+    "iconType": "image/vnd.microsoft.icon"
+  },
+  {
+    "slug": "deepseek",
+    "name": "DeepSeek",
+    "domain": "deepseek.com",
+    "homepage": "https://www.deepseek.com/",
+    "iconUrl": "https://www.deepseek.com/favicon.ico",
+    "iconStatus": 200,
+    "iconType": "image/vnd.microsoft.icon"
+  },
+  {
+    "slug": "xai",
+    "name": "xAI",
+    "domain": "x.ai",
+    "homepage": "https://x.ai/",
+    "iconUrl": "https://x.ai/favicon.ico",
+    "iconStatus": 200,
+    "iconType": "image/x-icon"
+  },
+  {
+    "slug": "volcengine-ark",
+    "name": "火山方舟",
+    "domain": "volcengine.com",
+    "homepage": "https://www.volcengine.com/",
+    "iconUrl": "https://portal.volccdn.com/obj/volcfe/misc/favicon.png",
+    "iconStatus": 200,
+    "iconType": "image/png"
+  },
+  {
+    "slug": "stepfun",
+    "name": "阶跃星辰",
+    "domain": "stepfun.com",
+    "homepage": "https://www.stepfun.com/",
+    "iconUrl": "https://www.stepfun.com/step_favicon.svg",
+    "iconStatus": 200,
+    "iconType": "image/svg+xml"
+  },
+  {
+    "slug": "mistral",
+    "name": "Mistral AI",
+    "domain": "mistral.ai",
+    "homepage": "https://mistral.ai/",
+    "iconUrl": "https://mistral.ai/favicon.ico",
+    "iconStatus": 200,
+    "iconType": "image/vnd.microsoft.icon"
+  },
+  {
+    "slug": "aliyun-bailian",
+    "name": "阿里云百炼",
+    "domain": "aliyun.com",
+    "homepage": "https://www.aliyun.com/",
+    "iconUrl": "https://img.alicdn.com/tfs/TB1_ZXuNcfpK1RjSZFOXXa6nFXa-32-32.ico",
+    "iconStatus": 200,
+    "iconType": "image/x-icon"
+  },
+  {
+    "slug": "hunyuan",
+    "name": "腾讯混元",
+    "domain": "cloud.tencent.com",
+    "homepage": "https://cloud.tencent.com/",
+    "iconUrl": "https://cloudcache.tencent-cloud.com/qcloud/favicon.ico?t=201902181234",
+    "iconStatus": 200,
+    "iconType": "image/x-icon"
+  },
+  {
+    "slug": "cohere",
+    "name": "Cohere",
+    "domain": "cohere.com",
+    "homepage": "https://cohere.com/",
+    "iconUrl": "https://cohere.com/favicon-32x32.png",
+    "iconStatus": 200,
+    "iconType": "image/png"
+  },
+  {
+    "slug": "zhipu",
+    "name": "智谱 AI",
+    "domain": "open.bigmodel.cn",
+    "homepage": "https://open.bigmodel.cn/",
+    "iconUrl": "https://open.bigmodel.cn/static/images/favicon.png",
+    "iconStatus": 200,
+    "iconType": "image/png"
+  },
+  {
+    "slug": "minimax",
+    "name": "MiniMax",
+    "domain": "minimaxi.com",
+    "homepage": "https://minimax.cn/",
+    "iconUrl": "https://minimax.cn/favicon.ico",
+    "iconStatus": 200,
+    "iconType": "image/x-icon"
+  },
+  {
+    "slug": "reka",
+    "name": "Reka AI",
+    "domain": "reka.ai",
+    "homepage": "https://reka.ai/",
+    "iconUrl": "https://reka.ai/_framer/framerusercontent.com/images/XekAjHcWv2prUE9pJiSj61CD54.jpg",
+    "iconStatus": 200,
+    "iconType": "image/jpeg"
+  },
+  {
+    "slug": "baichuan",
+    "name": "百川智能",
+    "domain": "baichuan-ai.com",
+    "homepage": "https://www.baichuan-ai.com/",
+    "iconUrl": "https://www.baichuan-ai.com/favicon.ico",
+    "iconStatus": 200,
+    "iconType": "image/x-icon"
+  },
+  {
+    "slug": "iflytek-spark",
+    "name": "讯飞星火",
+    "domain": "xinghuo.xfyun.cn",
+    "homepage": "https://xinghuo.xfyun.cn/",
+    "iconUrl": "https://xinghuo.xfyun.cn/spark-icon.ico",
+    "iconStatus": 200,
+    "iconType": "image/x-icon"
+  },
+  {
+    "slug": "baidu-qianfan",
+    "name": "百度千帆",
+    "domain": "qianfan.cloud.baidu.com",
+    "homepage": "https://cloud.baidu.com/product/qianfan.html",
+    "iconUrl": "https://bce.bdstatic.com/img/newfavicon.ico",
+    "iconStatus": 200,
+    "iconType": "image/x-icon"
+  },
+  {
+    "slug": "ai21",
+    "name": "AI21 Labs",
+    "domain": "ai21.com",
+    "homepage": "https://www.ai21.com/",
+    "iconUrl": "https://www.ai21.com/wp-content/uploads/2026/01/favicon-75x75.png",
+    "iconStatus": 200,
+    "iconType": "image/png"
+  },
+  {
+    "slug": "sensenova",
+    "name": "商汤日日新",
+    "domain": "sensenova.cn",
+    "homepage": "https://sensenova.cn/",
+    "iconUrl": "https://sensenova.cn/favicon.ico",
+    "iconStatus": 0,
+    "iconType": "image/x-icon"
+  }
+]
