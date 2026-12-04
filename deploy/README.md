@@ -4,15 +4,14 @@ This guide takes a fresh Linux VPS with a domain name to a running, HTTPS-enable
 installation, then covers updates, backups and rollback. It assumes you can copy
 and paste shell commands and edit a text file; no Docker knowledge is required.
 
-The Caddy stack is defined by three files at the repository root and the Caddy
-config in this directory:
+Both production stacks pull their app and migration images from this public GHCR repository. GitHub Actions builds and verifies the pair for every pull request and publishes successful `main` commits. The Caddy stack is defined by three files at the repository root and the Caddy config in this directory:
 
 | File | Purpose |
 | --- | --- |
 | `Dockerfile` | Builds the Next.js standalone server image and a one-shot migration image. |
 | `compose.yaml` | Runs Postgres, migrations, the app and Caddy together. |
 | `deploy/Caddyfile` | Reverse proxy that obtains and renews the HTTPS certificate. |
-| `deploy/compose.vps-1panel.yaml` | Alternative stack where 1Panel's OpenResty owns 80/443 and the app runs from pre-built images. |
+| `deploy/compose.vps-1panel.yaml` | Alternative stack where 1Panel's OpenResty owns 80/443 and the app pulls the published images. |
 | `deploy/env.production.example` | Template for the production `.env` file. |
 
 Most of this guide describes the Caddy stack. If the VPS already runs 1Panel,
@@ -23,8 +22,8 @@ skip to [Deploying behind 1Panel (OpenResty)](#deploying-behind-1panel-openresty
 | Service | Image | Role |
 | --- | --- | --- |
 | `caddy` | `caddy:2-alpine` | Terminates HTTPS on ports 80/443 and proxies to the app. |
-| `app` | built from `Dockerfile` | Next.js production server on the internal network only. |
-| `migrate` | built from `Dockerfile` (migrator target) | Runs `pnpm db:migrate` once, then exits. |
+| `app` | `ghcr.io/qixing-jk/ai-api-directory:<tag>` | Next.js production server on the internal network only. |
+| `migrate` | `ghcr.io/qixing-jk/ai-api-directory-migrate:<tag>` | Runs `pnpm db:migrate` once, then exits. |
 | `postgres` | `postgres:17-alpine` | Database. Not reachable from the internet. |
 
 Data lives in Docker named volumes: `postgres-data` (database), `caddy-data`
@@ -84,15 +83,13 @@ with every optional capability off.
 
 `.env` is git-ignored and is never copied into the image. Do not commit it.
 
-### 3. Build
+### 3. Pull the verified image pair
 
 ```bash
-docker compose build
+docker compose pull app migrate
 ```
 
-This builds two images from the same Dockerfile: the app server and the
-migration runner. It takes a few minutes on first run; later builds reuse the
-pnpm store cache.
+Use `APP_TAG=sha-<full-commit-SHA>` from the repository commit you are deploying. GitHub Actions publishes both images for every successful push to `main`; pull requests build and run the Docker verification without publishing. The shorter `main` tag tracks the most recent successful `main` build.
 
 ### 4. Start everything
 
@@ -133,11 +130,7 @@ docker compose ps app   # STATUS should say (healthy)
 
 ## Deploying behind 1Panel (OpenResty)
 
-Use this variant when the VPS already runs 1Panel and its OpenResty instance
-owns ports 80 and 443. 1Panel terminates HTTPS and proxies to the app, so Caddy
-is not started and the app listens on the VPS loopback only. The VPS never
-builds anything: both images are built on a workstation and transferred with
-`docker save` / `docker load`.
+Use this variant when the VPS already runs 1Panel and its OpenResty instance owns ports 80 and 443. 1Panel terminates HTTPS and proxies to the app, so Caddy is not started and the app listens on the VPS loopback only. Both this stack and the Caddy stack pull the same GHCR image pair published by GitHub Actions.
 
 The section is self-contained; the Caddy-specific steps later in this guide do
 not apply. For shared operations (backups, database rollback), wherever a
@@ -147,81 +140,46 @@ command says `docker compose`, add `-f compose.vps-1panel.yaml`.
 
 | Service | Image | Role |
 | --- | --- | --- |
-| `app` | `ai-api-directory:<tag>` | Next.js production server, published on `127.0.0.1:3210` only. |
-| `migrate` | `ai-api-directory-migrate:<tag>` | Runs `pnpm db:migrate` once, then exits. Always the same tag as the app. |
+| `app` | `ghcr.io/qixing-jk/ai-api-directory:<tag>` | Next.js production server, published on `127.0.0.1:3210` only. |
+| `migrate` | `ghcr.io/qixing-jk/ai-api-directory-migrate:<tag>` | Runs `pnpm db:migrate` once, then exits. Always the same tag as the app. |
 | `postgres` | `postgres:17-alpine` | Database on the compose network, not published. |
 
 1Panel's OpenResty must be able to reach the VPS loopback interface, which it
 can when it runs with host networking (the default for the 1Panel OpenResty
 runtime).
 
-### 1. Build and export on the workstation
+### 1. Get the deployment files
 
-Run from the repository root at the commit you want to deploy. `SITE_URL` is
-baked into the image, so use the final public HTTPS URL, and give every release
-its own tag (the commit SHA works well):
+GitHub Actions builds and publishes both `linux/amd64` images for every successful push to `main`. The immutable release tag uses the full commit SHA: `sha-<full-commit-SHA>`. The mutable `main` tag tracks the latest successful `main` workflow run. Find the commit SHA and run link in the Docker workflow summary, then copy `deploy/compose.vps-1panel.yaml` and `deploy/env.production.example` to `~/ai-api-directory` on the VPS:
 
 ```bash
-cd ai-api-directory
-git checkout <commit-to-deploy>
-SITE_URL=https://directory.example.com
-TAG=$(git rev-parse --short HEAD)
-
-docker build --target runner --build-arg SITE_URL="$SITE_URL" \
-  -t ai-api-directory:"$TAG" .
-docker build --target migrator \
-  -t ai-api-directory-migrate:"$TAG" .
-
-docker save ai-api-directory:"$TAG" ai-api-directory-migrate:"$TAG" \
-  -o ai-api-directory-"$TAG".tar
+mkdir -p ~/ai-api-directory
+scp deploy/compose.vps-1panel.yaml deploy/env.production.example user@vps:~/ai-api-directory/
 ```
 
-If the workstation's CPU architecture differs from the VPS (for example an
-Apple Silicon laptop and an amd64 VPS), add `--platform linux/amd64` to both
-`docker build` commands.
+### 2. Pin the image pair
 
-### 2. Upload
-
-```bash
-ssh user@vps 'mkdir -p ~/ai-api-directory'
-scp ai-api-directory-"$TAG".tar deploy/compose.vps-1panel.yaml \
-  deploy/env.production.example user@vps:~/ai-api-directory/
-```
-
-Only the compose file, the environment template and the image archive are
-needed on the VPS; the repository is not cloned there.
-
-### 3. Create the environment file
-
-On the VPS:
+Copy the environment template and set `APP_TAG` to the full commit whose CI run succeeded. The app and migration images use that same immutable tag:
 
 ```bash
 cd ~/ai-api-directory
-mv env.production.example .env
+cp env.production.example .env
 openssl rand -hex 24   # use as POSTGRES_PASSWORD
 openssl rand -hex 32   # use as ADMIN_REVIEW_TOKEN
-nano .env
+nano .env               # set credentials and APP_TAG=sha-<full-commit-SHA>
 ```
 
-Set `SITE_URL` to exactly the value used for the build, set
-`POSTGRES_PASSWORD`, and set `ADMIN_REVIEW_TOKEN` if admin access is needed.
-Set `APP_TAG` to the tag built above (`APP_IMAGE` stays `ai-api-directory`).
-`SITE_DOMAIN` is ignored by this variant.
+Set `POSTGRES_PASSWORD`, and set `ADMIN_REVIEW_TOKEN` if admin access is needed. Keep `APP_IMAGE=ghcr.io/qixing-jk/ai-api-directory`. The template uses the production `SITE_URL` baked into the images. `SITE_DOMAIN` is ignored by this variant. `.env` stays on the VPS and must not be committed.
 
-`.env` is never loaded into the image. Do not commit it.
-
-### 4. Import the images and start
+### 4. Pull and start
 
 ```bash
-docker load -i ai-api-directory-<tag>.tar
-docker images | grep ai-api-directory      # both tags should be listed
+docker compose -f compose.vps-1panel.yaml pull app migrate
 docker compose -f compose.vps-1panel.yaml config -q
 docker compose -f compose.vps-1panel.yaml up -d
 ```
 
-Compose starts Postgres, runs `migrate` to completion, then starts the app. The
-app container is published only on `127.0.0.1:3210`; this stack listens on
-neither 80 nor 443.
+Compose pulls the pinned pair, starts Postgres, runs `migrate` to completion, then starts the app. The app container is published only on `127.0.0.1:3210`; this stack listens on neither 80 nor 443.
 
 ### 5. Check the app
 
@@ -257,12 +215,12 @@ Expected: `200`, a JSON directory payload, and a JSON flag set.
 
 ### Updating this variant
 
-Build and transfer a new tag as in steps 1–2, then on the VPS:
+After the new `main` commit completes its Docker workflow, select its full `sha-<commit-SHA>` tag on the VPS:
 
 ```bash
 cd ~/ai-api-directory
-docker load -i ai-api-directory-<new-tag>.tar
-nano .env                                   # set APP_TAG=<new-tag>
+nano .env                                   # set APP_TAG=sha-<full-commit-SHA>
+docker compose -f compose.vps-1panel.yaml pull app migrate
 docker compose -f compose.vps-1panel.yaml up -d
 ```
 
@@ -271,15 +229,15 @@ the new app is not started; read
 `docker compose -f compose.vps-1panel.yaml logs migrate` and fix the migration
 before retrying.
 
-Keep the previous image pair loaded; deleting it removes the rollback target.
-`SITE_URL` is baked into the image at build time, so a domain change is a new
-build, not just a `.env` edit.
+The previous `sha-<commit-SHA>` image pair remains available in GHCR as the rollback target.
+`SITE_URL` is baked into the image at build time, so a domain change requires a successful Actions run after updating the `SITE_URL` repository variable.
 
 ### Rolling back this variant
 
 ```bash
 cd ~/ai-api-directory
-nano .env                                   # set APP_TAG=<previous-tag>
+nano .env                                   # set APP_TAG=sha-<previous-commit-SHA>
+docker compose -f compose.vps-1panel.yaml pull app migrate
 docker compose -f compose.vps-1panel.yaml up -d
 ```
 
@@ -290,7 +248,7 @@ change caused the problem. To free disk later, remove only tags you no longer
 need:
 
 ```bash
-docker image rm ai-api-directory:<old-tag> ai-api-directory-migrate:<old-tag>
+docker image rm ghcr.io/qixing-jk/ai-api-directory:<old-tag> ghcr.io/qixing-jk/ai-api-directory-migrate:<old-tag>
 ```
 
 ### Backups for this variant
@@ -308,9 +266,7 @@ docker compose -f compose.vps-1panel.yaml exec -T postgres sh -c \
 
 ### 1Panel variant troubleshooting
 
-**`pull access denied` or `image not found` when starting.** The image archive
-was not loaded, or `APP_TAG` does not match a loaded tag. Run
-`docker images | grep ai-api-directory` and compare with `APP_TAG` in `.env`.
+**`pull access denied` or `image not found` when starting.** The image could not be pulled, or the selected SHA tag has no successful `main` build. Check `APP_TAG` in `.env`, that the Docker Actions run completed, and network access to `ghcr.io`.
 
 **1Panel returns 502 Bad Gateway.** The app is not healthy or not listening.
 Run `docker compose -f compose.vps-1panel.yaml ps` and
@@ -323,9 +279,7 @@ that OpenResty can reach the host loopback (host networking).
 uses port 3210; stop it, or change the published port in
 `compose.vps-1panel.yaml` and the 1Panel proxy target together.
 
-**Canonical links, sitemap or robots.txt show the wrong host.** The image was
-built with a different `SITE_URL`. Rebuild it with the production URL and
-deploy it as a new tag.
+**Canonical links, sitemap or robots.txt show the wrong host.** The image was built with a different `SITE_URL`. Set the Actions `SITE_URL` repository variable to the production URL and deploy an image pair from a successful build after correcting that variable.
 
 ## How migrations work
 
@@ -347,36 +301,32 @@ does not start if a migration fails**. This is intentional.
 
 ## Updating the site
 
+After the chosen `main` commit completes its Docker workflow, pull its immutable image pair. Set `APP_TAG=sha-<full-commit-SHA>` in `.env` to deploy and retain the previous tag for rollback.
+
 ```bash
 # 1. Back up first (see Backups)
-# 2. Pull the new code
-git fetch
-git checkout <new-commit-or-branch>
+# 2. Pin and pull the verified image pair
+nano .env                                   # set APP_TAG=sha-<full-commit-SHA>
+docker compose pull app migrate
 
-# 3. Rebuild while the old app keeps serving
-docker compose build
-
-# 4. Apply: this reruns migrations, then recreates the app
+# 3. Apply: this reruns migrations, then recreates the app
 docker compose up -d
 
-# 5. Verify
+# 4. Verify
 docker compose ps
 curl -fsS -o /dev/null -w '%{http_code}\n' https://directory.example.com/en
 ```
 
-The app restarts in a few seconds. `docker compose up -d` alone is enough after
-an `.env` change; run `docker compose build` when source code changes.
-
-> `SITE_URL` is baked into static metadata (robots, canonical URLs) at build
-> time. Changing the domain requires `docker compose build`, not just a restart.
+The app restarts in a few seconds. `docker compose up -d` alone is enough after a non-image `.env` change. `docker compose pull app migrate` fetches the selected pair. `SITE_URL` is baked into static metadata (robots, canonical URLs) at build time; a domain change requires a successful Actions run after updating the `SITE_URL` repository variable.
 
 ## Rollback
 
 ### Roll back the application
 
 ```bash
-git checkout <previous-good-commit>   # the SHA recorded during deploy
-docker compose up -d --build
+nano .env                              # set APP_TAG=sha-<previous-commit-SHA>
+docker compose pull app migrate
+docker compose up -d
 ```
 
 Database data is untouched. Migrations that already ran stay applied, which is
@@ -472,7 +422,7 @@ password), Postgres not finished starting, or a failed SQL migration.
 **Build runs out of memory.** Add swap (`fallocate -l 2G /swapfile ...`) or build
 on a machine with more RAM. The build cache makes later builds cheaper.
 
-**`SITE_URL build arg is required`.** `.env` is missing or `SITE_URL` is empty.
+**`SITE_URL` metadata is incorrect.** Confirm the Actions `SITE_URL` repository variable is set to the production URL, then deploy an image pair from a successful build after correcting that variable.
 
 **Admin requests return 401/403.** Set a non-empty `ADMIN_REVIEW_TOKEN` using
 only `A-Z a-z 0-9 . _ ~ + / - =`, then `docker compose up -d`. Send it as
@@ -500,6 +450,6 @@ editing.
 - One app instance. Next.js per-instance caching is fine for this traffic level;
   multiple replicas would need a shared cache and the same
   `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`.
-- No automated deploy pipeline: deploys are the commands above.
+- Images are built and published automatically, but applying them on the VPS remains a manual deploy.
 - Backups are whatever you copy off the server; there is no offsite backup
   service configured.

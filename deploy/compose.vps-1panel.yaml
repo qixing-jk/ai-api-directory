@@ -4,14 +4,13 @@ name: ai-api-directory
 #
 # Compared with the root compose.yaml:
 #   - no Caddy: 1Panel terminates HTTPS and reverse proxies to 127.0.0.1:3210;
-#   - app and migrate run from images built on a workstation (docker save/load),
-#     never from a build on the VPS;
+#   - app and migrate pull the image pair published by repository CI to GHCR;
 #   - app publishes on the loopback interface only, so only the host-level
 #     OpenResty can reach it.
 #
 # The image pair is tagged together: APP_TAG selects both the app image
 # (APP_IMAGE:APP_TAG) and its matching migrator (APP_IMAGE-migrate:APP_TAG).
-# Build, export, import, update and rollback commands are in deploy/README.md
+# Pull, update and rollback commands are in deploy/README.md
 # ("Deploying behind 1Panel (OpenResty)").
 #
 # On the VPS, keep this file and .env in the same directory and run:
@@ -35,8 +34,8 @@ services:
       start_period: 10s
 
   migrate:
-    image: "${APP_IMAGE:-ai-api-directory}-migrate:${APP_TAG:?Set APP_TAG in .env}"
-    pull_policy: never
+    image: "${APP_IMAGE:-ghcr.io/qixing-jk/ai-api-directory}-migrate:${APP_TAG:?Set APP_TAG in .env}"
+    pull_policy: always
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-directory}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-directory}
     depends_on:
@@ -45,8 +44,8 @@ services:
     restart: "no"
 
   app:
-    image: "${APP_IMAGE:-ai-api-directory}:${APP_TAG:?Set APP_TAG in .env}"
-    pull_policy: never
+    image: "${APP_IMAGE:-ghcr.io/qixing-jk/ai-api-directory}:${APP_TAG:?Set APP_TAG in .env}"
+    pull_policy: always
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-directory}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-directory}
       # SITE_URL is baked into static metadata at image build time AND read at
