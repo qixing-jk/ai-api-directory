@@ -4,7 +4,7 @@ This guide takes a fresh Linux VPS with a domain name to a running, HTTPS-enable
 installation, then covers updates, backups and rollback. It assumes you can copy
 and paste shell commands and edit a text file; no Docker knowledge is required.
 
-Both production stacks pull their app and migration images from this public GHCR repository. GitHub Actions builds and verifies the pair for every pull request and publishes successful `main` commits. The Caddy stack is defined by three files at the repository root and the Caddy config in this directory:
+Both production stacks pull their app and migration images from GHCR. GitHub Actions builds and verifies the pair for every pull request and publishes successful `main` commits. The Caddy stack is defined by three files at the repository root and the Caddy config in this directory:
 
 | File | Purpose |
 | --- | --- |
@@ -44,6 +44,13 @@ and `caddy-config` (TLS certificates). `docker compose down` keeps them;
   sudo usermod -aG docker "$USER"
   # Log out and back in so the group change applies, then:
   docker compose version
+  ```
+
+- A GitHub token with `read:packages` access to pull the repository's GHCR
+  images. Log in on the VPS before the first pull:
+
+  ```bash
+  echo '<github-token-with-read-packages>' | docker login ghcr.io -u <github-username> --password-stdin
   ```
 
 - Access to the repository (URL below is a placeholder).

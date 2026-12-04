@@ -85,16 +85,6 @@ jobs:
             docker push "$image:$APP_TAG"
           done
 
-          for package in ai-api-directory ai-api-directory-migrate; do
-            curl --fail-with-body --silent --show-error \
-              --request PATCH \
-              --header "Accept: application/vnd.github+json" \
-              --header "Authorization: Bearer $GITHUB_TOKEN" \
-              --header "X-GitHub-Api-Version: 2022-11-28" \
-              --data '{"visibility":"public"}' \
-              "$GITHUB_API_URL/user/packages/container/$package/visibility"
-          done
-
           for image in "$APP_IMAGE" "$APP_IMAGE-migrate"; do
             docker tag "$image:$APP_TAG" "$image:main"
             docker push "$image:main"
