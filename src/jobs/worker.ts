@@ -97,7 +97,7 @@ async function runOne(run: {
     await sql`
       UPDATE scheduler_runs
       SET status = 'failed', completed_at = now(), error_category = 'job_unregistered'
-      WHERE run_id = ${run.run_id} AND status = 'queued'
+      WHERE run_id = ${run.run_id} AND status = 'queued' AND available_at <= now()
     `;
     return true;
   }

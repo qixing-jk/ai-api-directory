@@ -54,6 +54,8 @@ COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/jobs ./.next/jobs
+# The separately compiled worker keeps the postgres client as a runtime dependency.
+COPY --from=builder --chown=node:node /app/node_modules/postgres ./node_modules/postgres
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
