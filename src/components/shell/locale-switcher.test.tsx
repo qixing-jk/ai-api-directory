@@ -60,6 +60,26 @@ describe("LocaleSwitcher", () => {
     ).toBe("/en/models?q=GPT-4.1");
   });
 
+  it("opens without hiding page content from assistive technology", async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <main data-testid="page-content">Page content</main>
+        <LocaleSwitcher currentLocale="en" />
+      </div>,
+    );
+
+    await user.click(screen.getByTestId(shellTestIds.localeMenuTrigger));
+    expect(await screen.findByRole("menu")).toBeTruthy();
+    // A navigation menu must not apply aria-hidden to the page: doing so while
+    // the page is still hydrating mutates server-rendered nodes and triggers a
+    // hydration mismatch.
+    expect(
+      screen.getByTestId("page-content").closest('[aria-hidden="true"]'),
+    ).toBeNull();
+    expect(document.querySelector('[data-aria-hidden="true"]')).toBeNull();
+  });
+
   it("keeps the comparison path and query when switching languages", async () => {
     navigation.pathname = "/compare";
     navigation.search = "sites=openai,groq&diff=1";
