@@ -49,20 +49,30 @@ export function BrandMark({
 }) {
   const imagePath = iconPaths[slug];
   const [failedImagePath, setFailedImagePath] = useState<string | null>(null);
-  const showImage = imagePath && failedImagePath !== imagePath;
+  const [loadedImagePath, setLoadedImagePath] = useState<string | null>(null);
+  const showImage = imagePath !== undefined && failedImagePath !== imagePath;
+  const showFallback = !showImage || loadedImagePath !== imagePath;
   const fallback = compact
     ? Array.from(name)[0]?.toUpperCase() ?? "?"
     : (monograms[slug] ?? Array.from(name).slice(0, 2).join("").toUpperCase());
+  const appearance = showImage
+    ? "border-slate-200 bg-white text-slate-900"
+    : "border-border bg-linear-to-b from-surface-muted to-surface text-foreground";
 
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "relative inline-grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-white font-mono text-xs font-semibold tracking-tight text-slate-900 shadow-xs",
+        "relative inline-grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg border font-mono text-xs font-semibold tracking-tight shadow-xs",
+        appearance,
         className,
       )}
     >
-      {fallback}
+      {showFallback ? (
+        <span className="absolute inset-0 grid place-items-center">
+          {fallback}
+        </span>
+      ) : null}
       {showImage ? (
         <Image
           alt=""
@@ -73,6 +83,7 @@ export function BrandMark({
           )}
           height={64}
           onError={() => setFailedImagePath(imagePath)}
+          onLoad={() => setLoadedImagePath(imagePath)}
           src={imagePath}
           unoptimized
           width={64}
