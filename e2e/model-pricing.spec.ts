@@ -415,7 +415,8 @@ test("model catalog and comparison routes render published fixture observations"
   page.on("console", (message) => {
     const text = message.text();
     const injectedCaretMismatch = text.includes("caret-color:\"transparent\"") && text.includes("hydrated");
-    if (message.type() === "error" && !injectedCaretMismatch) consoleErrors.push(text);
+    const hydrationMismatch = text.includes("A tree hydrated") || text.includes("Hydration failed");
+    if ((message.type() === "error" || hydrationMismatch) && !injectedCaretMismatch) consoleErrors.push(text);
   });
   const phase3 = join(process.cwd(), "playwright-report", "phase3-models");
   await mkdir(phase3, { recursive: true });
@@ -471,6 +472,7 @@ test("model catalog and comparison routes render published fixture observations"
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("main")).not.toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator('[data-aria-hidden="true"]')).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/en/models?q=no-such-published-model");
   const filteredEmpty = page.getByTestId(modelTestIds.catalogFilteredEmpty);
@@ -529,6 +531,7 @@ test("model catalog and comparison routes render published fixture observations"
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator("main")).not.toHaveAttribute("aria-hidden", "true");
+  await expect(page.locator('[data-aria-hidden="true"]')).toHaveCount(0);
   await page.screenshot({ path: join(phase3, "model-comparison-reference-pricing.png"), fullPage: true, animations: "disabled" });
 
   await page.goto("/en/models/gpt-no-price");

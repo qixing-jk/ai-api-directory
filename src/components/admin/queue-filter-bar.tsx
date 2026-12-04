@@ -66,13 +66,13 @@ export function QueueFilterBar({ filters, disabled, onChange, onReset }: {
   return (
     <div className="space-y-2 border-b pb-3">
       <div className="flex flex-wrap items-center gap-2">
-        <form className="relative min-w-0 flex-1 md:max-w-72" onSubmit={(event) => {
+        <form className="relative min-w-48 flex-1 md:max-w-72" onSubmit={(event) => {
           event.preventDefault();
           clearTimeout(searchTimer.current);
           onChange({ q: search.trim() }, true);
         }}>
           <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" aria-hidden="true" />
-          <Input ref={searchInput} className="pl-8 text-[11px] sm:text-sm" type="search" maxLength={200}
+          <Input ref={searchInput} className="pl-8 text-xs sm:text-sm" type="search" maxLength={200}
             data-testid={ids.searchInput} value={search} placeholder={t("searchPlaceholder")}
             aria-label={t("searchPlaceholder")} disabled={disabled}
             onChange={(event) => {
