@@ -77,6 +77,9 @@ describe("site comparison workspace", () => {
     expect(screen.getByTestId(ids.slotSearch(1))).toHaveFocus();
     const desktop = screen.getByTestId(ids.desktopMatrix);
     expect(within(desktop).getByTestId(ids.siteColumn("openai"))).toBeVisible();
+    expect(
+      desktop.querySelector('img[src*="/brand-marks/openai.webp"]'),
+    ).not.toBeNull();
     expect(within(desktop).getAllByRole("row").length).toBeGreaterThan(10);
     expect(screen.getByTestId(ids.summary)).toHaveTextContent("1/4");
     const suggestion = document.querySelector<HTMLAnchorElement>(
@@ -204,6 +207,9 @@ describe("site comparison workspace", () => {
       </NextIntlClientProvider>,
     );
     const section = screen.getByTestId(ids.coverageSection);
+    expect(
+      section.querySelector('img[src*="/brand-marks/openai.webp"]'),
+    ).not.toBeNull();
     expect(within(section).getAllByTestId(ids.coverageRow)).toHaveLength(4);
     const search = within(section).getByTestId(ids.coverageSearch);
     await user.type(search, "mixed-currency-model");
