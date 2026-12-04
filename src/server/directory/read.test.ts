@@ -4,16 +4,31 @@ import { readPublicDirectory } from "./read";
 import { curatedDirectoryRecords } from "./curated";
 
 describe("curated public directory", () => {
-  it("reads four official model providers through the public contract", () => {
+  it("reads all nineteen official model providers through the public contract", () => {
     const directory = readPublicDirectory();
     expect(publicDirectoryExportDtoSchema.safeParse(directory).success).toBe(
       true,
     );
     expect(directory.sites.map((site) => site.slug).sort()).toEqual([
+      "ai21",
+      "aliyun-bailian",
       "anthropic",
+      "baichuan",
+      "baidu-qianfan",
+      "cohere",
       "deepseek",
       "google-gemini",
+      "hunyuan",
+      "iflytek-spark",
+      "minimax",
+      "mistral",
       "openai",
+      "reka",
+      "sensenova",
+      "stepfun",
+      "volcengine-ark",
+      "xai",
+      "zhipu",
     ]);
     expect(
       directory.sites.every(
@@ -26,6 +41,16 @@ describe("curated public directory", () => {
     expect(
       directory.sites.find((site) => site.slug === "google-gemini")?.apiBaseUrl,
     ).toBe("https://generativelanguage.googleapis.com/v1beta/openai");
+    expect(
+      directory.sites.every(
+        (site) =>
+          !site.summary.includes(new URL(site.homepageUrl).hostname) &&
+          site.consoleUrl !== site.homepageUrl &&
+          curatedDirectoryRecords
+            .find((record) => record.site.slug === site.slug)
+            ?.sources.some((source) => source !== site.homepageUrl),
+      ),
+    ).toBe(true);
   });
 
   it("filters by slug and category together without broadening empty results", () => {

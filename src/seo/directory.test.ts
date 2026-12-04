@@ -12,7 +12,7 @@ describe("published directory discovery", () => {
     expect(urls).toContain("https://directory.example/zh-cn/sites/google-gemini");
     expect(urls).not.toContain("https://directory.example/en/sites/google-gemini");
     expect(urls).not.toContain("https://directory.example/zh-cn/sites/groq");
-    expect(urls.filter((url) => url.includes("/sites/"))).toHaveLength(4);
+    expect(urls.filter((url) => url.includes("/sites/"))).toHaveLength(19);
     const metadata = buildDirectorySiteMetadata("en", {
       slug: "google-gemini",
       name: "Google Gemini",

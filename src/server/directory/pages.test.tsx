@@ -57,14 +57,14 @@ describe("public directory presentation", () => {
     navigation.query = "";
     window.history.replaceState(null, "", "/en");
   });
-  it("renders the four published official model providers with honest verification and compatibility", async () => {
+  it("renders the nineteen published official model providers with honest verification and compatibility", async () => {
     const model = await readDirectoryViewModel("en");
     render(
       <NextIntlClientProvider locale="en" messages={en}>
         <DirectoryBrowser model={model} locale="en" />
       </NextIntlClientProvider>,
     );
-    expect(screen.getAllByTestId(ids.row)).toHaveLength(4);
+    expect(screen.getAllByTestId(ids.row)).toHaveLength(19);
     expect(screen.getByTestId(ids.detail("openai"))).toHaveAttribute(
       "href",
       "/en/sites/openai",
@@ -72,9 +72,9 @@ describe("public directory presentation", () => {
     expect(screen.getByTestId(ids.detail("google-gemini"))).toBeVisible();
     expect(
       within(screen.getByTestId(ids.results)).getAllByText("Bookmark only"),
-    ).toHaveLength(4);
+    ).toHaveLength(19);
     expect(screen.getAllByText("Official docs · not API tested")).toHaveLength(
-      4,
+      19,
     );
   });
 
@@ -213,6 +213,17 @@ describe("public directory presentation", () => {
     expect(await readSiteDetailViewModel("en", "unpublished-site")).toBeNull();
   });
 
+  it("renders curated site summaries in the selected locale", async () => {
+    const model = await readSiteDetailViewModel("zh-cn", "xai");
+    expect(model?.summary).toBe(zhCN.Directory.summaries.xai);
+    render(
+      <NextIntlClientProvider locale="zh-CN" messages={zhCN}>
+        <SiteDetail model={model!} locale="zh-cn" />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText(zhCN.Directory.summaries.xai)).toBeVisible();
+  });
+
   it("renders published model prices on the site detail page", async () => {
     const model = await readSiteDetailViewModel("en", "openai");
     render(
@@ -340,7 +351,7 @@ describe("public directory presentation", () => {
     expect(matrix.getByText("Bookmark only")).toBeVisible();
     expect(
       within(screen.getByTestId(ids.ledger)).getByRole("time"),
-    ).toHaveAttribute("datetime", "2026-12-01T00:00:00.000Z");
+    ).toHaveAttribute("datetime", "2026-12-04T00:00:00.000Z");
   });
 
 
