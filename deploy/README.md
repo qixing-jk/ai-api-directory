@@ -94,7 +94,7 @@ with every optional capability off.
 ### 3. Pull the verified image pair
 
 ```bash
-docker compose pull app migrate
+docker compose pull app migrate jobs
 ```
 
 Use `APP_TAG=sha-<full-commit-SHA>` from the repository commit you are deploying. GitHub Actions publishes both images for every successful push to `main`; pull requests build and run the Docker verification without publishing. The shorter `main` tag tracks the most recent successful `main` build.
@@ -106,7 +106,7 @@ docker compose up -d
 ```
 
 Compose starts Postgres, waits for it to be healthy, runs the `migrate` service
-to completion, then starts the app and Caddy. Caddy requests the certificate
+to completion, then starts the app, jobs worker, and Caddy. Caddy requests the certificate
 on first start; that can take up to a minute after DNS and ports are correct.
 
 ### 5. Check it worked
@@ -186,23 +186,48 @@ Set `POSTGRES_PASSWORD`, and set `ADMIN_REVIEW_TOKEN` if admin access is needed.
 ### 4. Pull and start
 
 ```bash
-docker compose -f compose.vps-1panel.yaml pull app migrate
+docker compose -f compose.vps-1panel.yaml pull app migrate jobs
 docker compose -f compose.vps-1panel.yaml config -q
 docker compose -f compose.vps-1panel.yaml up -d
 ```
 
-Compose pulls the pinned pair, starts Postgres, runs `migrate` to completion, then starts the app. The app container is published only on `127.0.0.1:3210`; this stack listens on neither 80 nor 443.
+Compose pulls the pinned application image for `app` and `jobs` plus the matching migrator image, starts Postgres, runs `migrate` to completion, then starts the app and jobs worker. The app container is published only on `127.0.0.1:3210`; this stack listens on neither 80 nor 443.
 
 ### 5. Check the app
 
 ```bash
 docker compose -f compose.vps-1panel.yaml ps -a         # app (healthy); migrate Exited (0)
 docker compose -f compose.vps-1panel.yaml logs migrate  # the migration run must exit 0
+docker compose -f compose.vps-1panel.yaml logs --tail=50 jobs
 curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3210/api/directory
 ```
 
 Expected: `200`. If it fails, see
 [1Panel variant troubleshooting](#1panel-variant-troubleshooting).
+
+The jobs worker should remain running and log `jobs_worker_started`. It uses
+the same image tag and database as the app. The initial
+`observation-store-health` job verifies the observation store daily. Register
+additional jobs in `src/jobs/tasks.ts` through `registerJob` in
+`src/jobs/registry.ts`. Scheduled tasks can append observations through the
+observation intake service and do not perform review or publication decisions.
+
+After deployment, verify the authenticated management endpoints with the
+administrator token. `GET /api/admin/jobs` returns registered jobs and the
+latest 25 runs per job. `POST /api/admin/jobs` accepts a `trigger` command with
+`jobName` and a stable `idempotencyKey`, or `pause`/`resume` commands. A
+successful trigger returns HTTP 202 and creates a queued run. A retried key
+returns the existing run. The worker records its start, attempt, result, batch
+IDs, and structured failure in Postgres. Verify a run appears in the GET
+response and reaches `succeeded` or `failed`, and verify pause/resume by
+checking the job's `paused` value.
+
+The administrator batch intake is `POST /api/admin/observations/batches` with
+an `admin_import` ObservationBatch and the same bearer token. Re-submit the
+same body to verify a `duplicate` receipt, then use the existing observation
+queue to confirm that the batch is pending. Reusing its batch ID with changed
+content returns HTTP 409. The endpoint does not expose review or publication
+actions.
 
 ### 6. Point the 1Panel site at the app
 
@@ -232,7 +257,7 @@ After the new `main` commit completes its Docker workflow, select its full `sha-
 ```bash
 cd ~/ai-api-directory
 nano .env                                   # set APP_TAG=sha-<full-commit-SHA>
-docker compose -f compose.vps-1panel.yaml pull app migrate
+docker compose -f compose.vps-1panel.yaml pull app migrate jobs
 docker compose -f compose.vps-1panel.yaml up -d
 ```
 
@@ -246,11 +271,18 @@ The previous `sha-<commit-SHA>` image pair remains available in GHCR as the roll
 
 ### Rolling back this variant
 
+When rolling back to an image tag published before the jobs worker existed,
+stop and remove the worker before selecting the older tag. Start only the app
+after the rollback so Compose does not repeatedly restart a container whose
+image lacks the worker entrypoint.
+
 ```bash
 cd ~/ai-api-directory
+docker compose -f compose.vps-1panel.yaml stop jobs
+docker compose -f compose.vps-1panel.yaml rm -f jobs
 nano .env                                   # set APP_TAG=sha-<previous-commit-SHA>
-docker compose -f compose.vps-1panel.yaml pull app migrate
-docker compose -f compose.vps-1panel.yaml up -d
+docker compose -f compose.vps-1panel.yaml pull app migrate jobs
+docker compose -f compose.vps-1panel.yaml up -d app
 ```
 
 The database is untouched. Migrations that already ran stay applied; this is
@@ -319,7 +351,7 @@ After the chosen `main` commit completes its Docker workflow, pull its immutable
 # 1. Back up first (see Backups)
 # 2. Pin and pull the verified image pair
 nano .env                                   # set APP_TAG=sha-<full-commit-SHA>
-docker compose pull app migrate
+docker compose pull app migrate jobs
 
 # 3. Apply: this reruns migrations, then recreates the app
 docker compose up -d
@@ -329,16 +361,21 @@ docker compose ps
 curl -fsS -o /dev/null -w '%{http_code}\n' https://directory.example.com/en
 ```
 
-The app restarts in a few seconds. `docker compose up -d` alone is enough after a non-image `.env` change. `docker compose pull app migrate` fetches the selected pair. `SITE_URL` is baked into static metadata (robots, canonical URLs) at build time; a domain change requires a successful Actions run after updating the `SITE_URL` repository variable.
+The app restarts in a few seconds. `docker compose up -d` alone is enough after a non-image `.env` change. `docker compose pull app migrate jobs` fetches the selected images. `SITE_URL` is baked into static metadata (robots, canonical URLs) at build time; a domain change requires a successful Actions run after updating the `SITE_URL` repository variable.
 
 ## Rollback
 
 ### Roll back the application
 
+When rolling back to an image tag published before the jobs worker existed,
+stop and remove the worker first, then start only the app and Caddy.
+
 ```bash
+docker compose stop jobs
+docker compose rm -f jobs
 nano .env                              # set APP_TAG=sha-<previous-commit-SHA>
-docker compose pull app migrate
-docker compose up -d
+docker compose pull app migrate jobs
+docker compose up -d app caddy
 ```
 
 Database data is untouched. Migrations that already ran stay applied, which is
@@ -410,6 +447,7 @@ docker image prune -f                   # remove old unused images
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | postgres, app, migrate | Password must be URL-safe; the connection URL is derived from these. |
 | `ADMIN_REVIEW_TOKEN` | app | Bearer token for admin endpoints. Empty denies access. |
 | `ADMIN_REVIEWER_ID` | app | Reviewer label recorded with admin actions. |
+| `JOBS_POLL_INTERVAL_MS` | jobs | Worker queue/schedule polling interval in milliseconds. Defaults to `15000`. |
 | `DIRECTORY_FEATURE_FLAGS` | app | JSON capability switches. Invalid JSON safely falls back to all-off. |
 | `DIRECTORY_KILL_SWITCH` | app | Any value other than `false` disables all capabilities. |
 

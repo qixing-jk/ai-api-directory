@@ -50,6 +50,25 @@ services:
     expose:
       - "3000"
 
+  jobs:
+    image: "${APP_IMAGE:-ghcr.io/qixing-jk/ai-api-directory}:${APP_TAG:?Set APP_TAG in .env}"
+    pull_policy: always
+    command: ["node", ".next/jobs/jobs/worker.js"]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-directory}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-directory}
+      JOBS_POLL_INTERVAL_MS: ${JOBS_POLL_INTERVAL_MS:-15000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.kill(1, 0)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped

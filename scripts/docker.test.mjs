@@ -38,17 +38,28 @@ for (const file of ["compose.yaml", "deploy/compose.vps-1panel.yaml"]) {
       assert.equal(service.pull_policy, "always");
     }
     assert.equal(config.services.app.depends_on.migrate.condition, "service_completed_successfully");
+    assert.notEqual(config.services.app.healthcheck?.disable, true);
     assert.equal(config.services.migrate.depends_on.postgres.condition, "service_healthy");
     if (file.includes("1panel")) {
+      assert.equal(config.services.jobs.image, `${appImage}:${appTag}`);
+      assert.deepEqual(config.services.jobs.command, ["node", ".next/jobs/jobs/worker.js"]);
+      assert.equal(config.services.jobs.depends_on.migrate.condition, "service_completed_successfully");
+      assert.deepEqual(config.services.jobs.healthcheck.test, ["CMD", "node", "-e", "process.kill(1, 0)"]);
       assert.deepEqual(config.services.app.ports.map(({ host_ip, published }) => ({ host_ip, published })), [
         { host_ip: "127.0.0.1", published: "3210" },
       ]);
       assert.equal(config.services.caddy, undefined);
     }
+    if (file === "compose.yaml") {
+      assert.equal(config.services.jobs.image, `${appImage}:${appTag}`);
+      assert.deepEqual(config.services.jobs.command, ["node", ".next/jobs/jobs/worker.js"]);
+      assert.equal(config.services.jobs.depends_on.migrate.condition, "service_completed_successfully");
+      assert.deepEqual(config.services.jobs.healthcheck.test, ["CMD", "node", "-e", "process.kill(1, 0)"]);
+    }
   });
 }
 
-test("Docker image pair migrates Postgres and serves the production app", { timeout: 300_000 }, () => {
+test("Docker image pair migrates Postgres and serves the production app", { timeout: 300_000 }, async () => {
   const project = `apidir-test-${process.pid}-${Date.now()}`;
   const compose = (...args) => docker(["compose", "-p", project, "-f", "compose.yaml", ...args]);
 
@@ -56,7 +67,7 @@ test("Docker image pair migrates Postgres and serves the production app", { time
   docker(["image", "inspect", `${appImage}:${appTag}`, `${appImage}-migrate:${appTag}`]);
 
   try {
-    compose("up", "--pull", "missing", "-d", "--wait", "--wait-timeout", "180", "app");
+    compose("up", "--pull", "missing", "-d", "--wait", "--wait-timeout", "180", "app", "jobs");
     const migrationId = compose("ps", "--all", "--quiet", "migrate");
     const migrationState = JSON.parse(docker(["inspect", "--format", "{{json .State}}", migrationId]));
     assert.equal(migrationState.Status, "exited");
@@ -65,6 +76,17 @@ test("Docker image pair migrates Postgres and serves the production app", { time
     const migrationCount = compose("exec", "-T", "postgres", "psql", "-U", "directory", "-d", "directory",
       "-Atc", "SELECT count(*) FROM drizzle.__drizzle_migrations");
     assert.ok(Number(migrationCount) > 0);
+
+    const deadline = Date.now() + 60_000;
+    let scheduledRunStatus = "";
+    while (Date.now() < deadline && scheduledRunStatus !== "succeeded|true") {
+      scheduledRunStatus = compose(
+        "exec", "-T", "postgres", "psql", "-U", "directory", "-d", "directory", "-Atc",
+        "SELECT r.status || '|' || (r.result_summary <> '{}'::jsonb)::text FROM scheduler_runs r JOIN scheduler_jobs j USING (job_name) WHERE j.job_name = 'observation-store-health' ORDER BY r.created_at DESC LIMIT 1",
+      );
+      if (scheduledRunStatus !== "succeeded|true") await new Promise((resolve) => setTimeout(resolve, 2_000));
+    }
+    assert.equal(scheduledRunStatus, "succeeded|true", "the registered scheduler task should complete and persist its result");
 
     compose("exec", "-T", "app", "node", "--input-type=module", "-e", String.raw`
       import assert from "node:assert/strict";
@@ -83,7 +105,7 @@ test("Docker image pair migrates Postgres and serves the production app", { time
       }
     `);
   } catch (error) {
-    console.error(compose("logs", "--no-color", "--tail", "100", "app", "migrate", "postgres"));
+    console.error(compose("logs", "--no-color", "--tail", "100", "app", "jobs", "migrate", "postgres"));
     throw error;
   } finally {
     compose("down", "--volumes", "--remove-orphans");
