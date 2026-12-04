@@ -38,11 +38,13 @@ for (const file of ["compose.yaml", "deploy/compose.vps-1panel.yaml"]) {
       assert.equal(service.pull_policy, "always");
     }
     assert.equal(config.services.app.depends_on.migrate.condition, "service_completed_successfully");
+    assert.notEqual(config.services.app.healthcheck?.disable, true);
     assert.equal(config.services.migrate.depends_on.postgres.condition, "service_healthy");
     if (file.includes("1panel")) {
       assert.equal(config.services.jobs.image, `${appImage}:${appTag}`);
       assert.deepEqual(config.services.jobs.command, ["node", ".next/jobs/jobs/worker.js"]);
       assert.equal(config.services.jobs.depends_on.migrate.condition, "service_completed_successfully");
+      assert.equal(config.services.jobs.healthcheck.disable, true);
       assert.deepEqual(config.services.app.ports.map(({ host_ip, published }) => ({ host_ip, published })), [
         { host_ip: "127.0.0.1", published: "3210" },
       ]);
@@ -52,6 +54,7 @@ for (const file of ["compose.yaml", "deploy/compose.vps-1panel.yaml"]) {
       assert.equal(config.services.jobs.image, `${appImage}:${appTag}`);
       assert.deepEqual(config.services.jobs.command, ["node", ".next/jobs/jobs/worker.js"]);
       assert.equal(config.services.jobs.depends_on.migrate.condition, "service_completed_successfully");
+      assert.equal(config.services.jobs.healthcheck.disable, true);
     }
   });
 }
