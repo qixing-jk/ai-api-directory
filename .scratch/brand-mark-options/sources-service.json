@@ -1,0 +1,135 @@
+[
+  {
+    "slug": "openai",
+    "name": "OpenAI",
+    "domain": "openai.com",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fopenai.com&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "anthropic",
+    "name": "Anthropic",
+    "domain": "anthropic.com",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fanthropic.com&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "google-gemini",
+    "name": "Google Gemini",
+    "domain": "ai.google.dev",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fai.google.dev&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "deepseek",
+    "name": "DeepSeek",
+    "domain": "deepseek.com",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fdeepseek.com&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "xai",
+    "name": "xAI",
+    "domain": "x.ai",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fx.ai&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "volcengine-ark",
+    "name": "火山方舟",
+    "domain": "volcengine.com",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fvolcengine.com&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "stepfun",
+    "name": "阶跃星辰",
+    "domain": "stepfun.com",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fstepfun.com&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "mistral",
+    "name": "Mistral AI",
+    "domain": "mistral.ai",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fmistral.ai&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "aliyun-bailian",
+    "name": "阿里云百炼",
+    "domain": "aliyun.com",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Faliyun.com&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "hunyuan",
+    "name": "腾讯混元",
+    "domain": "cloud.tencent.com",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fcloud.tencent.com&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "cohere",
+    "name": "Cohere",
+    "domain": "cohere.com",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fcohere.com&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "zhipu",
+    "name": "智谱 AI",
+    "domain": "open.bigmodel.cn",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fopen.bigmodel.cn&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "minimax",
+    "name": "MiniMax",
+    "domain": "minimaxi.com",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fminimaxi.com&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "reka",
+    "name": "Reka AI",
+    "domain": "reka.ai",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Freka.ai&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "baichuan",
+    "name": "百川智能",
+    "domain": "baichuan-ai.com",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fbaichuan-ai.com&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "iflytek-spark",
+    "name": "讯飞星火",
+    "domain": "xinghuo.xfyun.cn",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fxinghuo.xfyun.cn&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "baidu-qianfan",
+    "name": "百度千帆",
+    "domain": "qianfan.cloud.baidu.com",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fqianfan.cloud.baidu.com&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "ai21",
+    "name": "AI21 Labs",
+    "domain": "ai21.com",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fai21.com&sz=64",
+    "retrieved": true
+  },
+  {
+    "slug": "sensenova",
+    "name": "商汤日日新",
+    "domain": "sensenova.cn",
+    "serviceUrl": "https://www.google.com/s2/favicons?domain_url=https%3A%2F%2Fsensenova.cn&sz=64",
+    "retrieved": false
+  }
+]
