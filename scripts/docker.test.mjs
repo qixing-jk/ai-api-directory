@@ -56,7 +56,7 @@ test("Docker image pair migrates Postgres and serves the production app", { time
   docker(["image", "inspect", `${appImage}:${appTag}`, `${appImage}-migrate:${appTag}`]);
 
   try {
-    compose("up", "--pull", "never", "-d", "--wait", "--wait-timeout", "180", "app");
+    compose("up", "--pull", "missing", "-d", "--wait", "--wait-timeout", "180", "app");
     const migrationId = compose("ps", "--all", "--quiet", "migrate");
     const migrationState = JSON.parse(docker(["inspect", "--format", "{{json .State}}", migrationId]));
     assert.equal(migrationState.Status, "exited");
