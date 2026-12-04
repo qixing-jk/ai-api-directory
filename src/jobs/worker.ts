@@ -58,7 +58,16 @@ async function enqueueDueJobs(): Promise<void> {
 async function requeueAbandonedRuns(): Promise<void> {
   await sql`
     UPDATE scheduler_runs
-    SET status = 'queued', started_at = NULL, heartbeat_at = NULL
+    SET status = CASE WHEN attempt >= 3 THEN 'failed' ELSE 'queued' END,
+        started_at = NULL,
+        heartbeat_at = NULL,
+        available_at = now(),
+        completed_at = CASE WHEN attempt >= 3 THEN now() ELSE NULL END,
+        error_category = CASE WHEN attempt >= 3 THEN 'worker_abandoned' ELSE error_category END,
+        error_message = CASE
+          WHEN attempt >= 3 THEN 'Worker stopped during the maximum number of attempts'
+          ELSE error_message
+        END
     WHERE status = 'running'
       AND heartbeat_at < now() - interval '2 minutes'
   `;

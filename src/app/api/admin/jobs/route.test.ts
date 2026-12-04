@@ -47,6 +47,23 @@ describe("admin scheduler API", () => {
     });
   });
 
+  it("hides retired jobs and rejects their manual commands", async () => {
+    vi.stubEnv("ADMIN_REVIEW_TOKEN", "admin-secret");
+    vi.mocked(schedulerStore.readRegisteredJobNames).mockResolvedValueOnce([
+      { name: "pricing-refresh", paused: false },
+      { name: "retired-job", paused: false },
+    ] as never);
+    const listed = await GET(new Request(url, { headers }));
+    expect(await listed.json()).toMatchObject({ jobs: [{ name: "pricing-refresh" }] });
+
+    const trigger = await POST(new Request(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ action: "trigger", jobName: "retired-job", idempotencyKey: "retry" }),
+    }));
+    expect(trigger.status).toBe(404);
+  });
+
   it("queues an idempotently keyed manual run", async () => {
     vi.stubEnv("ADMIN_REVIEW_TOKEN", "admin-secret");
     const response = await POST(new Request(url, {
