@@ -29,7 +29,27 @@ describe("GET /api/directory", () => {
     expect(all.status).toBe(200);
     expect(
       (await all.json()).sites.map((site: { slug: string }) => site.slug).sort(),
-    ).toEqual(["anthropic", "deepseek", "google-gemini", "openai"]);
+    ).toEqual([
+      "ai21",
+      "aliyun-bailian",
+      "anthropic",
+      "baichuan",
+      "baidu-qianfan",
+      "cohere",
+      "deepseek",
+      "google-gemini",
+      "hunyuan",
+      "iflytek-spark",
+      "minimax",
+      "mistral",
+      "openai",
+      "reka",
+      "sensenova",
+      "stepfun",
+      "volcengine-ark",
+      "xai",
+      "zhipu",
+    ]);
     const filtered = await GET(
       new Request(
         "https://directory.test/api/directory?slug=openai&category=model_provider",

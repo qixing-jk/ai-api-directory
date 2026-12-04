@@ -401,7 +401,7 @@ describe("admin observation review using local persistence", () => {
       (await decide("approve", "Confirmed the updated API path", true)).status,
     ).toBe(200);
     const all = await publicSites();
-    expect(all).toHaveLength(5);
+    expect(all).toHaveLength(20);
     expect(all).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

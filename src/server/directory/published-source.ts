@@ -1,9 +1,6 @@
 import "server-only";
 import { readPublishedObservationDirectory } from "~/server/observations/runtime-store";
-import {
-  curatedDirectoryRecords,
-  type CuratedDirectoryRecord,
-} from "./curated";
+import { curatedDirectoryRecords } from "./curated";
 import { readPublicDirectory } from "./read";
 
 export async function readPublishedDirectorySource() {
@@ -12,11 +9,23 @@ export async function readPublishedDirectorySource() {
     curatedDirectoryRecords.map((record) => [record.site.slug, record]),
   );
   for (const record of projected) {
-    const source: CuratedDirectoryRecord = {
-      ...record,
-      publicationStatus: "published",
-    };
-    records.set(record.site.slug, source);
+    const reviewed = records.get(record.site.slug);
+    if (!reviewed) {
+      records.set(record.site.slug, {
+        ...record,
+        publicationStatus: "published",
+      });
+      continue;
+    }
+    records.set(record.site.slug, {
+      ...reviewed,
+      sources: [...new Set([...reviewed.sources, ...record.sources])],
+      site: {
+        ...record.site,
+        ...reviewed.site,
+        ...(record.site.models && { models: record.site.models }),
+      },
+    });
   }
   return [...records.values()];
 }
