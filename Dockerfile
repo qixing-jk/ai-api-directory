@@ -7,7 +7,7 @@
 # Build the app image (SITE_URL is required and baked into static metadata):
 #   docker build --target runner --build-arg SITE_URL=https://directory.example.com -t ai-api-directory .
 #
-# Compose builds and runs both targets; see deploy/README.md.
+# Repository CI builds and publishes both targets; see deploy/README.md.
 
 ARG NODE_VERSION=24
 

@@ -3,6 +3,7 @@
 # artifacts into the image.
 
 node_modules
+.pnpm-store
 .next
 out
 build
