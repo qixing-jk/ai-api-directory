@@ -1,158 +1,46 @@
 import {
-  observationBatchSchema,
+  createObservationBatchSchema,
   type ObservationBatchInput,
   type ObservationInput,
 } from "~/contracts/import/observation";
 import {
   computeObservationConfidence,
   deriveObservationEvidenceLevel,
+  normalizeObservationOrigin,
   observationKind,
   type ObservationKind,
   type ObservationSource,
+  type ObservationGovernanceOptions,
   type ProbeStatus,
 } from "~/domain/observation/policy";
 import type { EvidenceLevel } from "~/domain/vocabularies";
 
-export type DryRunEvidenceRecord = {
-  readonly targetType: string;
-  readonly targetKey: string;
-  readonly sourceType: ObservationSource;
-  readonly evidenceLevel: EvidenceLevel;
-  readonly confidence: number;
-  readonly observedAt: string;
-  readonly publicSourceUrl?: string;
-  readonly publicSummary: string;
-};
-
-export type SiteCandidateWriteInput = {
-  readonly siteKey: string;
-  readonly displayName: string;
-  readonly origin: string;
-  readonly siteType: string;
-  readonly category: string;
-  readonly evidenceLevel: EvidenceLevel;
-  readonly confidence: number;
-  readonly observedAt: string;
-};
-
-export type EndpointCandidateWriteInput = {
-  readonly siteKey: string;
-  readonly endpointKey: string;
-  readonly origin: string;
-  readonly endpointKind: string;
-  readonly evidenceLevel: EvidenceLevel;
-  readonly confidence: number;
-  readonly observedAt: string;
-};
-
-export type ModelCandidateWriteInput = {
-  readonly canonicalModelKey: string;
-  readonly displayName: string;
-  readonly family: string;
-  readonly creator: string;
-  readonly contextWindow?: number;
-  readonly aliases: readonly string[];
-  readonly capabilities: readonly string[];
-  readonly evidenceLevel: EvidenceLevel;
-  readonly confidence: number;
-  readonly observedAt: string;
-};
-
-export type ModelRouteCandidateWriteInput = {
-  readonly siteKey: string;
-  readonly endpointKey: string;
-  readonly canonicalModelKey: string;
-  readonly routeModelId: string;
-  readonly providerType: string;
-  readonly upstreamClaim?: string;
-  readonly factLevel: string;
-  readonly modelListSource: string;
-  readonly evidenceLevel: EvidenceLevel;
-  readonly confidence: number;
-  readonly observedAt: string;
-};
-
-export type PriceCandidateWriteInput = {
-  readonly siteKey: string;
-  readonly routeModelId: string;
-  readonly currency: string;
-  readonly billingUnit: string;
-  readonly inputPer1M?: number;
-  readonly outputPer1M?: number;
-  readonly cacheReadPer1M?: number;
-  readonly cacheWritePer1M?: number;
-  readonly requestFee?: number;
-  readonly minimumRecharge?: number;
-  readonly discountNote?: string;
-  readonly exchangeRateNote?: string;
-  readonly effectiveAt?: string;
-  readonly expiresAt?: string;
-  readonly isComparableTokenPrice: boolean;
-  readonly evidenceLevel: EvidenceLevel;
-  readonly confidence: number;
-  readonly observedAt: string;
-};
-
-export type CapabilityCandidateWriteInput = {
-  readonly siteKey: string;
-  readonly capability: string;
-  readonly status: string;
-  readonly evidenceLevel: EvidenceLevel;
-  readonly confidence: number;
-  readonly observedAt: string;
-};
-
-export type ProbeEvidenceWriteInput = {
-  readonly targetKey: string;
-  readonly apiType: string;
-  readonly probeId: string;
-  readonly status: ProbeStatus;
-  readonly modelId?: string;
-  readonly durationBucket: string;
-  readonly errorCategory: string;
-  readonly evidenceLevel: EvidenceLevel;
-  readonly confidence: number;
-  readonly observedAt: string;
-};
-
-export type CliSupportEvidenceWriteInput = {
-  readonly targetKey: string;
-  readonly tool: string;
-  readonly probeId: string;
-  readonly status: ProbeStatus;
-  readonly modelId?: string;
-  readonly durationBucket: string;
-  readonly errorCategory: string;
-  readonly evidenceLevel: EvidenceLevel;
-  readonly confidence: number;
-  readonly observedAt: string;
-};
-
-export type RiskReviewItemWriteInput = {
-  readonly siteKey: string;
-  readonly riskType: string;
-  readonly severityHint: string;
-  readonly evidenceLevel: EvidenceLevel;
-  readonly confidence: number;
-  readonly observedAt: string;
-  readonly publicRiskSignal: false;
-};
-
-export type ObservationDryRunImportPlan = {
-  readonly batchId: string;
-  readonly source: ObservationSource;
-  readonly siteCandidates: readonly SiteCandidateWriteInput[];
-  readonly endpointCandidates: readonly EndpointCandidateWriteInput[];
-  readonly modelCandidates: readonly ModelCandidateWriteInput[];
-  readonly modelRouteCandidates: readonly ModelRouteCandidateWriteInput[];
-  readonly priceCandidates: readonly PriceCandidateWriteInput[];
-  readonly capabilityCandidates: readonly CapabilityCandidateWriteInput[];
-  readonly verificationProbeEvidence: readonly ProbeEvidenceWriteInput[];
-  readonly cliSupportEvidence: readonly CliSupportEvidenceWriteInput[];
-  readonly riskReviewItems: readonly RiskReviewItemWriteInput[];
-  readonly evidenceRecords: readonly DryRunEvidenceRecord[];
-  readonly publicProjectionRecords: readonly never[];
-};
+import type {
+  DryRunEvidenceRecord,
+  SiteCandidateWriteInput,
+  EndpointCandidateWriteInput,
+  ModelCandidateWriteInput,
+  ModelRouteCandidateWriteInput,
+  PriceCandidateWriteInput,
+  CapabilityCandidateWriteInput,
+  ProbeEvidenceWriteInput,
+  CliSupportEvidenceWriteInput,
+  RiskReviewItemWriteInput,
+  ObservationDryRunImportPlan,
+} from "~/domain/observation/candidates";
+export type {
+  DryRunEvidenceRecord,
+  SiteCandidateWriteInput,
+  EndpointCandidateWriteInput,
+  ModelCandidateWriteInput,
+  ModelRouteCandidateWriteInput,
+  PriceCandidateWriteInput,
+  CapabilityCandidateWriteInput,
+  ProbeEvidenceWriteInput,
+  CliSupportEvidenceWriteInput,
+  RiskReviewItemWriteInput,
+  ObservationDryRunImportPlan,
+} from "~/domain/observation/candidates";
 
 function probeStatusForObservation(
   observation: ObservationInput,
@@ -224,8 +112,9 @@ function evidenceRecordForObservation(
 
 export function mapObservationBatchToDryRunImportPlan(
   input: ObservationBatchInput,
+  options: ObservationGovernanceOptions = {},
 ): ObservationDryRunImportPlan {
-  const batch = observationBatchSchema.parse(input);
+  const batch = createObservationBatchSchema(options).parse(input);
 
   const siteCandidates: SiteCandidateWriteInput[] = [];
   const endpointCandidates: EndpointCandidateWriteInput[] = [];
@@ -240,7 +129,11 @@ export function mapObservationBatchToDryRunImportPlan(
 
   for (const observation of batch.observations) {
     const level = evidenceLevelForObservation(batch.source, observation);
-    const confidence = confidenceForObservation(batch.source, observation, level);
+    const confidence = confidenceForObservation(
+      batch.source,
+      observation,
+      level,
+    );
 
     switch (observation.kind) {
       case observationKind.site:
@@ -250,6 +143,7 @@ export function mapObservationBatchToDryRunImportPlan(
           origin: observation.origin,
           siteType: observation.siteType,
           category: observation.category,
+          ...(observation.allApiHub && { allApiHub: observation.allApiHub }),
           evidenceLevel: level,
           confidence,
           observedAt: observation.observedAt,
@@ -265,11 +159,13 @@ export function mapObservationBatchToDryRunImportPlan(
         );
         break;
 
-      case observationKind.endpoint:
+      case observationKind.endpoint: {
+        const origin = normalizeObservationOrigin(observation.origin);
         endpointCandidates.push({
           siteKey: observation.siteKey,
           endpointKey: observation.endpointKey,
-          origin: observation.origin,
+          origin,
+          ...(origin !== observation.origin && { publicUrl: observation.origin }),
           endpointKind: observation.endpointKind,
           evidenceLevel: level,
           confidence,
@@ -285,6 +181,7 @@ export function mapObservationBatchToDryRunImportPlan(
           ),
         );
         break;
+      }
 
       case observationKind.model:
         modelCandidates.push({

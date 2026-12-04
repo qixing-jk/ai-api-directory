@@ -231,7 +231,7 @@ describe("typed boundary contracts", () => {
           kind: "site",
           siteKey: "example-api",
           displayName: "Example API",
-          origin: "https://example.com/account/123?token=secret",
+          origin: "https://example.com/account/123?page=1",
           publicSourceUrl: "https://example.com/pricing/",
           siteType: "relay",
           category: "ai_gateway",

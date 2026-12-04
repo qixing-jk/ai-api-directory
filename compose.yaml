@@ -1,0 +1,77 @@
+name: ai-api-directory
+
+# Production stack: Caddy (TLS) -> Next.js app -> Postgres.
+# Copy deploy/env.production.example to .env in this directory before running.
+# See deploy/README.md for the full first-deploy and rollback procedure.
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-directory}
+      POSTGRES_USER: ${POSTGRES_USER:-directory}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  migrate:
+    build:
+      context: .
+      target: migrator
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-directory}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-directory}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: runner
+      args:
+        SITE_URL: ${SITE_URL:?Set SITE_URL in .env}
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-directory}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-directory}
+      SITE_URL: ${SITE_URL:?Set SITE_URL in .env}
+      ADMIN_REVIEW_TOKEN: ${ADMIN_REVIEW_TOKEN:-}
+      ADMIN_REVIEWER_ID: ${ADMIN_REVIEWER_ID:-}
+      DIRECTORY_FEATURE_FLAGS: ${DIRECTORY_FEATURE_FLAGS:-}
+      DIRECTORY_KILL_SWITCH: ${DIRECTORY_KILL_SWITCH:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

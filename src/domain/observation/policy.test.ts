@@ -6,6 +6,7 @@ import {
   assertObservationSourceAllowed,
   computeObservationConfidence,
   deriveObservationEvidenceLevel,
+  findSensitiveObservationField,
   normalizeObservationOrigin,
   normalizeObservationPublicSourceUrl,
   observationKind,
@@ -83,6 +84,28 @@ describe("observation intake policy", () => {
         ],
       }),
     ).not.toThrow();
+  });
+
+  it("allows derived comparable-price flags while still rejecting secrets", () => {
+    expect(
+      findSensitiveObservationField({
+        kind: "price",
+        billingUnit: "per_1m_tokens",
+        isComparableTokenPrice: true,
+        tokenCount: 100,
+        token: null,
+      }),
+    ).toBeNull();
+    expect(
+      findSensitiveObservationField({
+        apiKey: "ordinary-looking value",
+      }),
+    ).toBe("apiKey");
+    expect(
+      findSensitiveObservationField({
+        description: "Authorization: Bearer sk-example",
+      }),
+    ).toBe("description");
   });
 
   it("normalizes user-observed URLs to public origins", () => {

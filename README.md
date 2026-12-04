@@ -1,5 +1,18 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+The [public directory API guide](docs/public-directory.md) documents the curated
+provider snapshot, `GET /api/directory`, and remote capability flags at
+`GET /api/directory/flags`.
+
+The [observation intake guide](docs/observations.md) covers gated
+`POST /api/observations`, candidate counts, Postgres migrations, and the explicit
+local development store.
+
+The public directory is available at `/zh-cn` and `/en`, with site details at
+`/[locale]/sites/[slug]`. It runs from the reviewed public snapshot without a
+database or API credentials. See [Phase 1 frontend delivery](docs/phase1-ui-delivery.md)
+for browsing, JSON export, the All API Hub confirmation bridge, and validation.
+
 ## Getting Started
 
 First, run the development server:

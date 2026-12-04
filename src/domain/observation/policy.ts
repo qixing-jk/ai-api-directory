@@ -1,3 +1,4 @@
+import { allApiHubAuthTypes } from "../directory/all-api-hub";
 import { DomainPolicyError, domainPolicyErrorCode } from "../errors";
 import {
   normalizePublicSourceUrl,
@@ -84,6 +85,9 @@ const sensitiveObservationKeyFragments = [
   "accesskey",
   "accesstoken",
   "refreshtoken",
+  "token",
+  "secret",
+  "password",
   "authorization",
   "cookie",
   "accountname",
@@ -129,6 +133,24 @@ function isSensitiveObservationKey(key: string): boolean {
   );
 }
 
+// Check values before URL normalization or schema stripping can hide a leak.
+// Free text is never a safe place for a provider credential or copied header.
+function isSensitiveObservationValue(value: string): boolean {
+  const pattern =
+    /(?:\bsk-|\bbearer\s|\b(?:set[-_ ]?)?cookie\b|\b(?:authorization|(?:api|access|refresh|session)[-_ ]?(?:key|token)|token|password|secret)\s*[:=]|\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)/i;
+  let decoded = value.normalize("NFKC");
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (pattern.test(decoded)) return true;
+    const next = decoded.replace(/%([0-9a-f]{2})/gi, (_, hex: string) =>
+      String.fromCharCode(Number.parseInt(hex, 16)),
+    );
+    if (next === decoded) return false;
+    decoded = next;
+  }
+  // Refuse further encoding rather than treating it as an opaque safe value.
+  return pattern.test(decoded) || /%[0-9a-f]{2}/i.test(decoded);
+}
+
 function joinPath(path: readonly string[]): string {
   return path.join(".");
 }
@@ -137,6 +159,10 @@ export function findSensitiveObservationField(
   input: unknown,
   path: readonly string[] = [],
 ): string | null {
+  if (typeof input === "string" && isSensitiveObservationValue(input)) {
+    return joinPath(path) || "$";
+  }
+
   if (Array.isArray(input)) {
     for (const [index, value] of input.entries()) {
       const result = findSensitiveObservationField(value, [
@@ -154,7 +180,20 @@ export function findSensitiveObservationField(
 
   for (const [key, value] of Object.entries(input)) {
     const currentPath = [...path, key];
-    if (isSensitiveObservationKey(key)) {
+    // Adapter auth labels are public enum values. Other cookie text remains sensitive.
+    if (
+      path.length === 3 && path[0] === "observations" && path[2] === "allApiHub" &&
+      key === "defaultAuthType" && allApiHubAuthTypes.some((type) => type === value)
+    ) continue;
+    // A sensitive-looking key is evidence of a secret when it stores text or
+    // structured data, while scalar derived facts such as token-price flags
+    // cannot contain credential material.
+    if (
+      isSensitiveObservationKey(key) &&
+      typeof value !== "boolean" &&
+      typeof value !== "number" &&
+      value !== null
+    ) {
       return joinPath(currentPath);
     }
 
@@ -206,9 +245,7 @@ export function normalizeObservationPublicSourceUrl(rawUrl: string): string {
 }
 
 export type ObservationReviewState =
-  | "unreviewed"
-  | "reviewed_public_source"
-  | "manual_review";
+  "unreviewed" | "reviewed_public_source" | "manual_review";
 
 export type ObservationEvidenceInput = {
   readonly source: ObservationSource;

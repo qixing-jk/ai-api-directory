@@ -1,0 +1,21 @@
+# Caddy reverse proxy for the AI API Directory.
+# SITE_DOMAIN is injected by compose from .env (bare hostname, no scheme).
+# Caddy obtains and renews the TLS certificate automatically once DNS points
+# at this server and ports 80/443 are reachable.
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}
+
+# To serve www as well, point the www DNS record here, uncomment the block
+# below, and change the first block to redirect. For example:
+#
+# {$SITE_DOMAIN} {
+# 	redir https://www.{$SITE_DOMAIN}{uri} permanent
+# }
+#
+# www.{$SITE_DOMAIN} {
+# 	encode zstd gzip
+# 	reverse_proxy app:3000
+# }

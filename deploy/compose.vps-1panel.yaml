@@ -1,0 +1,69 @@
+name: ai-api-directory
+
+# VPS variant for hosts where 1Panel's OpenResty already owns ports 80/443.
+#
+# Compared with the root compose.yaml:
+#   - no Caddy: 1Panel terminates HTTPS and reverse proxies to 127.0.0.1:3210;
+#   - app and migrate run from images built on a workstation (docker save/load),
+#     never from a build on the VPS;
+#   - app publishes on the loopback interface only, so only the host-level
+#     OpenResty can reach it.
+#
+# The image pair is tagged together: APP_TAG selects both the app image
+# (APP_IMAGE:APP_TAG) and its matching migrator (APP_IMAGE-migrate:APP_TAG).
+# Build, export, import, update and rollback commands are in deploy/README.md
+# ("Deploying behind 1Panel (OpenResty)").
+#
+# On the VPS, keep this file and .env in the same directory and run:
+#   docker compose -f compose.vps-1panel.yaml up -d
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-directory}
+      POSTGRES_USER: ${POSTGRES_USER:-directory}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  migrate:
+    image: "${APP_IMAGE:-ai-api-directory}-migrate:${APP_TAG:?Set APP_TAG in .env}"
+    pull_policy: never
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-directory}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-directory}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    image: "${APP_IMAGE:-ai-api-directory}:${APP_TAG:?Set APP_TAG in .env}"
+    pull_policy: never
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-directory}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-directory}
+      # SITE_URL is baked into static metadata at image build time AND read at
+      # runtime; it must equal the value passed to --build-arg when building.
+      SITE_URL: ${SITE_URL:?Set SITE_URL in .env}
+      ADMIN_REVIEW_TOKEN: ${ADMIN_REVIEW_TOKEN:-}
+      ADMIN_REVIEWER_ID: ${ADMIN_REVIEWER_ID:-}
+      DIRECTORY_FEATURE_FLAGS: ${DIRECTORY_FEATURE_FLAGS:-}
+      DIRECTORY_KILL_SWITCH: ${DIRECTORY_KILL_SWITCH:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3210:3000"
+
+volumes:
+  postgres-data:

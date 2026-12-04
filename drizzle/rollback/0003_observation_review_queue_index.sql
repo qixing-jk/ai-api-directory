@@ -1,0 +1,13 @@
+DROP INDEX IF EXISTS "observation_batches_queue_risk_idx";
+DROP INDEX IF EXISTS "observation_batches_queue_status_time_idx";
+DROP INDEX IF EXISTS "observation_batches_queue_order_idx";
+DROP TRIGGER IF EXISTS "observation_queue_stats_review" ON "observation_batches";
+DROP TRIGGER IF EXISTS "observation_queue_stats_insert" ON "observation_batches";
+DROP FUNCTION IF EXISTS update_observation_queue_stats();
+DROP TABLE IF EXISTS "observation_queue_stats";
+DROP INDEX IF EXISTS "observation_queue_search_terms_term_batch_idx";
+DROP TABLE IF EXISTS "observation_queue_search_terms";
+ALTER TABLE "observation_batches" DROP COLUMN IF EXISTS "queue_display";
+ALTER TABLE "observation_batches" DROP COLUMN IF EXISTS "queue_generated_at";
+ALTER TABLE "observation_batches" DROP COLUMN IF EXISTS "queue_zero_secret";
+ALTER TABLE "observation_batches" DROP COLUMN IF EXISTS "queue_search_fields";

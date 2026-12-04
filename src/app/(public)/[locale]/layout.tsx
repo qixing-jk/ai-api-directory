@@ -13,7 +13,7 @@ import {
 } from "~/i18n/locales";
 import { loadMessages } from "~/i18n/messages";
 
-export const dynamicParams = false;
+export const dynamicParams = true;
 
 export function generateStaticParams() {
   return localeStaticParams();
@@ -43,7 +43,7 @@ export default async function PublicLocaleRootLayout({
       className={fontClassName}
       suppressHydrationWarning
     >
-      <body className="min-h-dvh bg-background text-foreground">
+      <body className="min-h-dvh bg-canvas text-foreground">
         <ThemeInitializer />
         <NextIntlClientProvider locale={localeCode} messages={messages}>
           <PublicShell locale={localeCode}>{children}</PublicShell>

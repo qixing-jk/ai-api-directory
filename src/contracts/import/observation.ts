@@ -16,6 +16,8 @@ import {
   type ProbeStatus,
 } from "~/domain/observation/policy";
 import { isoDateTimeSchema, slugSchema } from "../shared/ids";
+import { allApiHubMetadataDtoSchema } from "../public/directory";
+import { publicDirectoryUrlSchema } from "../shared/public-url";
 
 const observationSourceValues = observationSources as [
   ObservationSource,
@@ -54,6 +56,15 @@ const observationPublicSourceUrlSchema = z.string().transform((value, ctx) => {
   }
 });
 
+const observationEndpointUrlSchema = z.string().transform((value, ctx) => {
+  const publicUrl = publicDirectoryUrlSchema.safeParse(value);
+  if (publicUrl.success) return publicUrl.data;
+  const origin = observationOriginSchema.safeParse(value);
+  if (origin.success) return origin.data;
+  ctx.addIssue({ code: "custom", message: origin.error.issues[0].message });
+  return z.NEVER;
+});
+
 const baseObservationFields = {
   observedAt: isoDateTimeSchema,
   producerConfidenceHint: confidenceHintSchema.optional(),
@@ -86,6 +97,7 @@ export const siteObservationSchema = z
     displayName: z.string().min(1),
     origin: observationOriginSchema,
     publicSourceUrl: observationPublicSourceUrlSchema.optional(),
+    allApiHub: allApiHubMetadataDtoSchema.optional(),
     siteType: z.enum([
       "relay",
       "aggregator",
@@ -108,7 +120,7 @@ export const endpointObservationSchema = z
     kind: z.literal(observationKind.endpoint),
     siteKey: slugSchema,
     endpointKey: slugSchema,
-    origin: observationOriginSchema,
+    origin: observationEndpointUrlSchema,
     endpointKind: z.enum([
       "homepage",
       "console",
@@ -316,7 +328,7 @@ const observationBatchObjectSchema = z
     generatedAt: isoDateTimeSchema,
     producer: observationProducerSchema,
     consent: observationConsentSchema,
-    observations: z.array(observationSchema).min(1),
+    observations: z.array(observationSchema).min(1).max(500),
   })
   .strict();
 

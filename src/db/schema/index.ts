@@ -7,3 +7,4 @@ export * from "./evidence-enums";
 export * from "./evidence";
 export * from "./publishing-enums";
 export * from "./publishing";
+export * from "./observations";

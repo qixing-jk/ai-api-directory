@@ -1,0 +1,1 @@
+ALTER TABLE "observation_batches" ADD COLUMN "review" jsonb;
