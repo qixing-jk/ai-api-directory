@@ -2,9 +2,9 @@
 
 ## 目标与现状
 
-本文定义价格候选的定期发现、官网确认、批次审核、发布及恢复机制。它是待评审方案，不实现接口、调度器或抓取器。
+本文定义价格候选的定期发现、官网确认、批次审核、发布及恢复机制。本文和阶段 0 附件是研究结果，不实现接口、调度器或抓取器。
 
-当前目录有 19 个官方站点和 64 条价格，来源是一次性 `admin_import` observation batch，经过审核后进入公开投影。价格事实可沿用现有的 observation contract、candidate/evidence、review 和 published projection 路径。生产没有创建管理员导入批次的管理 API。现有 `/api/observations` 是受 feature flag 控制的扩展观测入口，只接收允许的扩展来源，不能代替管理员导入入口。管理员 observation API 提供队列读取和批次决策。
+当前线上公开目录有 19 个官方站点和 64 条带价模型。Owner 说明这些价格来自一次性 `admin_import` observation batch，经过审核后进入公开投影。本次从公开的 `GET https://apidir.qixing1217.top/api/directory` 只读导出 64 条价格，生产 DTO 不返回原始批次 ID 或 price source URL。当前本地分支的 curated snapshot 不能重现该 64 条线上基线，因此附件记录了线上 API、响应 `generatedAt` 和采集时间。价格事实可沿用现有的 observation contract、candidate/evidence、review 和 published projection 路径。生产没有创建管理员导入批次的管理 API。现有 `/api/observations` 是受 feature flag 控制的扩展观测入口，只接收允许的扩展来源，不能代替管理员导入入口。管理员 observation API 提供队列读取和批次决策。
 
 该边界与当前观察契约和发布工作流一致：数据源只提供候选与线索，官网价格页是最终价格口径，未经人工确认的变化不能自动公开。公共页面始终读取审核发布后的投影。[观察契约设计](2026-05-26-all-api-hub-observation-contract-design.md) [发布工作流设计](2026-05-24-ai-api-directory-publishing-workflow-design.md) [导入 API](../../../src/app/api/observations/route.ts) [管理队列 API](../../../src/app/api/admin/observations/route.ts)
 
@@ -13,28 +13,30 @@
 - 对已收录的 64 条价格建立稳定复合键，并把供应商、模型/路由、地区、计价单位、层级及有效时间纳入可比较维度。只有同一计价口径的数字才能做差异检测。
 - 候选目录用于发现疑似增删改和触发核验。只有直接官网定价页支持的值可进入 `admin_import` 批次的待审价格事实。
 - 第一阶段用每日低频轮询形成可审阅的差异清单，人工官网核验和现有审核发布流程继续作为闸门。
-- OpenRouter 暂不作为生产抓取源。其服务条款明确限制使用脚本或其他自动化手段抓取、复制服务信息，需先确认 API 使用和数据再发布的许可边界。
-- 批次创建 API、自动调度和发布自动化按阶段实现。引入创建入口前不安排定时任务写生产数据库。
+- models.dev 与 LiteLLM 均以覆盖和检测效果优先作为候选信号源。两者不替代官网确认。
+- OpenRouter 按 Owner 决策只调用公开 `GET /api/v1/models`，每日低频读取一次作为第三方平台价线索。保留其条款对自动抓取/复制的文字与风险说明，不改写、规避或声称该接口取得许可。矩阵中的 OpenRouter 数值仅用于评估覆盖，不能当成官网价格。
+- 后续批次由通用定时后台 job runner 内部调用 observation store 创建，scheduler 不需要管理员批次创建 HTTP API，也没有审批或发布权限。
+- 审核按站点与采集周期分成小型同质批次，由 reviewer 整批审批或拒绝。只有全部条目都已完成官网核验的价格才进入待审批次。
 
 ## 数据源评估
 
-下表评估的是候选数据形状、许可和更新证据，不代表逐条价格已与当前 64 条基线完成匹配。不同目录使用不同 provider/model ID 和计价口径，第一阶段须产出 19 个站点与 64 条价格的逐项覆盖矩阵，标记源 ID、匹配方式、官网链接和未覆盖原因。无候选记录不代表价格已删除。
+下表先评估候选数据形状、许可和更新证据。随后阶段 0 已从线上公开 API 采集 64 条基线，并对四源做了当前快照的逐条 ID 匹配。覆盖结果见 [基线 CSV](2026-12-04-pricing-refresh-baseline.csv) 和 [逐条覆盖矩阵](2026-12-04-pricing-refresh-coverage.csv)。不同目录使用不同 provider/model ID 和计价口径。无候选记录不代表价格已删除。
 
 | 候选源 | 许可与再利用 | 覆盖及字段 | 更新证据与刷新定位 |
 | --- | --- | --- | --- |
 | [models.dev `api.json`](https://models.dev/api.json) 与 [源仓库](https://github.com/anomalyco/models.dev) | 源仓库标记 MIT。将其作为结构化对照数据时保留源仓库、提交 SHA 和检查时间。MIT 仓库许可不替代价格真实性验证，也不应把未核实的目录值直接作为官网价格。 | 覆盖多家模型提供方及托管端点，含 model/provider ID、input/output、cache 等价格和上下文信息。适合作为模型级异动提示和对照，不完整覆盖转售商、地区价、充值/套餐、折扣、长上下文分层及站点专属路由价。v1 `api.json` 默认省略 specialized model types，可用 `type=all` 请求完整模型类型。 | 仓库提交历史显示模型/provider 数据近期持续有提交，但未发现固定数据刷新 SLA。适合每日或每周作为信号检查，记录每次读取的 ETag/内容哈希和源版本。 |
 | [LiteLLM `model_prices_and_context_window.json`](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json) | 仓库根 `LICENSE` 说明非 enterprise 路径使用 MIT，目标 JSON 在根目录。使用时保留 MIT notice 和来源 SHA。仓库许可不代表 JSON 内每个第三方源的价格均已获得可再分发许可，限作候选和内部差异识别。 | 大型模型成本映射，包含多 provider/model ID、token 单价、输入输出、cache 和 context 元数据。覆盖广、机器可读，但同时包含特定 SDK/gateway 别名、推算或零值，不严格等于官方账单价；不保证覆盖本目录的 19 个站点专属价。每条价格需映射 unit、币种和来源类别，`0`、缺失、占位及非 token 计价应分开处理。 | GitHub 文件提交历史在 2026-12-04 当天有多次更新，说明数据频繁变动但没有承诺刷新频率。适合用于每日异动触发，不应据其变更自动发布。 |
-| [OpenRouter `GET /api/v1/models`](https://openrouter.ai/docs/api/api-reference/models/get-models) | API 文档公开了模型列表接口，但没有发现覆盖此目录再发布价格数据的明确开放数据许可。现行 [服务条款](https://openrouter.ai/terms) 禁止用脚本、机器人或其他自动化方式抓取或复制其服务信息。生产自动采集前必须确认该 API 的条款适用范围并取得许可/法务确认。 | 返回 OpenRouter 平台自身可用模型目录及 prompt/completion 等价格。其值代表 OpenRouter 上的费率，可能包含其平台费、特定路由/提供方条件，也包含 router 条目、`-1` 等特殊值。只覆盖平台目录，不能证明上游官网价或完整覆盖 19 个官方站点。 | 接口实时读取，但文档未给出数据更新 SLA。许可条件未解决前只保留人工浏览或将来经授权的测试，不接入自动轮询。即使获准，也只作差异信号，不作官网确认。
+| [OpenRouter `GET /api/v1/models`](https://openrouter.ai/docs/api/api-reference/models/get-models) | 按 Owner 决策直接使用公开只读 API，低频读取且不试图改变或规避条款。现行 [服务条款](https://openrouter.ai/terms) 仍包含禁止脚本/自动化抓取或复制服务信息的表述，接口调用公开不等于有明确再发布许可。保留此项风险说明并定期复核条款变化。 | 返回 OpenRouter 平台自身可用模型目录及 prompt/completion 等价格。数值代表 OpenRouter 平台费率，可能有平台/路由差异，也包含 router 条目、`-1` 等特殊值。只作模型 ID 匹配和市场价信号，不能代表被比较官方站点的价格。 | 本次公开 GET 返回 468 个 model ID，文档未给数据更新 SLA。推荐每日读取一次，缓存响应 ETag/哈希，失败不重试风暴。覆盖矩阵在 64 条当前模型中匹配 18 条，且这些价格与目标站点计价主体不同。 |
 | [ProdMoh/llm-prices](https://github.com/ProdMoh/llm-prices) | `data/` 与 `schema/` 使用 CC BY 4.0，可商业使用，但须标注 Ganivra、提供许可链接并说明改动。若任何数据进入内部存档或页面，设计来源/归属字段以可持续履行署名义务。仓库代码是 MIT，与数据许可不同。 | README 说明数据来自 OpenAI、Anthropic、Google、Perplexity、Together AI、Fireworks、DeepInfra、Baseten、Sarvam 等 API 定价页，含 input/cache/output、长上下文、服务层级、预告价格与停服信息。它不是 19 个站点的通用目录，地区转售商、其他区域/折扣及本地站点价覆盖不足。其 `pricing_url` 有助于定位官网核验页。 | 数据文件含生成日期；检查时 README 标示最后生成 2026-11-06，提交历史集中在 11 月初，未发现稳定自动更新承诺。可用作有明确出处的补充提醒，不能作为唯一刷新源。
 
-源检查记录日期为 2026-12-04。更新频率为仓库提交历史的观察值，不构成上游承诺。上游 schema、许可和条款可能变化，应在接入评审和定期复核时重新检查。
+源检查记录日期为 2026-12-04。更新频率为仓库提交历史的观察值，不构成上游承诺。上游 schema、许可和条款可能变化，应在接入评审和定期复核时重新检查。矩阵只对 provider alias 限定范围内的大小写/标点归一化 model ID 做匹配，不进行显示名或语义模糊匹配；LiteLLM 有两条出现多个匹配键，保留为歧义，不擅自择一。
 
 ### 建议的源角色
 
 1. 官网定价页、定价文档/API 文档为可确认来源，记录页面 URL、可见条件、地区/币种、单位和核验时间。
 2. models.dev 与 LiteLLM 作为每日候选信号源。按 provider/model ID 和 canonical model 关联，不以显示名称模糊匹配后直接改价。
 3. llm-prices 作为附带官网 URL 的第二类线索，先确认 CC BY 署名字段和逐项覆盖矩阵。
-4. OpenRouter 暂不自动读取或复制数据。只有明确得到 API 数据使用及再发布许可后，才重新评审其采集方式。
+4. OpenRouter 按 Owner 决策纳入公开 GET 候选检测，每日一次，不扩展到登录接口、端点明细批量抓取或页面爬取。矩阵仅存逐项匹配 ID 和必要价格字段，不复制完整目录快照。接口公开性和低频并不消除服务条款限制或再发布许可不确定性，文档保留该风险。
 
 ## 变化检测与官网核验
 
@@ -51,7 +53,7 @@
 
 ### 轮询与差异规则
 
-- 对许可允许的 JSON 源按 24 小时轮询，优先使用 ETag/Last-Modified 条件请求；记录抓取时间、源版本、HTTP 状态和解析器版本。使用超时、有限重试和指数退避，遵守服务方速率限制。
+- 对四个 JSON 源每日低频轮询一次，优先使用 ETag/Last-Modified 条件请求；记录抓取时间、源版本、HTTP 状态和解析器版本。OpenRouter 仅调用公开 models 列表接口，不为补全覆盖改抓页面或扩展端点。使用超时、有限重试和指数退避。
 - 解析结果须通过大小、根形状、必需字段、数值有限性、币种、单位和 schema 校验。对候选集合完整度设基线警报，避免因返回空数组、解析器漂移或部分响应将大批条目判为删除。
 - 数值变更、币种/计量单位改变、路由重映射、来源新增或源记录消失均产生差异项。`null`、`-1`、缺字段、`0` 各自保留语义，不互相转换。
 - 把小幅舍入变化与重大变化分开排序，但不静默丢弃。默认任意实际数值差异都形成审核记录，重大变化可以提前通知 reviewer。
@@ -72,11 +74,13 @@
 
 推荐 `source=admin_import`，producer 记录刷新器版本及 contract version。对每条观测保留官网来源文本与 URL、`observedAt` 和经确认的 `effectiveAt`。候选上游源作为 evidence/source metadata 记录，但不得把候选源标成 `manually_confirmed`。官网人工复核后方可赋予人工确认的证据级别。
 
-### 缺失的管理入口
+### 通用 job runner 写入边界
 
-当前 `/api/admin/observations` 仅 `GET`，决定 API 负责审批/拒绝，生产环境无受管理员认证保护的批次创建路由。现有公开 `/api/observations` 的 POST 只接受允许的 All API Hub extension source，不开放 `admin_import`。
+当前 `/api/admin/observations` 仅 `GET`，现有决策 API 负责审批/拒绝，生产没有创建管理员导入批次的 HTTP 路由。现有公开 `/api/observations` 的 POST 只接受允许的 All API Hub extension source，不开放 `admin_import`。
 
-定时刷新投入生产前，应新增受管理员认证保护的 `POST /api/admin/observations` 或等价导入命令：严格解析 observation schema、拒绝任意字段、校验来源/站点、支持请求幂等键、重复内容返回 duplicate、同 ID 不同内容返回 conflict，并在事务内写入完整批次和 candidates/evidence。不得让 scheduler 直接写业务表或绕过 review lifecycle。更改管理 API 的权限、审计和速率限制应沿用现有管理边界。
+后续使用 Compose 管理的通用后台 job runner，价格刷新是它的第一个 job。job 在 server-only application/service 层组装并校验 `ObservationBatch`，调用现有 `observationStore().appendBatch()`，让同一 schema、mapper、事务、content hash 和候选/证据写入路径继续生效。此内部调用只创建 pending batch，不新增 admin batch-create API，也不允许 job 调用审核或 publish 决策。管理员仍通过现有队列审阅和决策。
+
+通用 runner 为每个任务提供 schedule registry、run ID、lease/互斥、幂等键、运行历史、超时/重试策略、结构化错误和暂停开关。用 Postgres advisory lock 或 durable run lease 防止多副本重复执行；运行记录至少保存 job name、计划/实际开始时间、状态、attempt、输入快照版本、batch IDs、完成时间和错误类别。worker 不直接写业务表，不绕过 `ObservationStore` 或 review lifecycle。未来增加站点检查、模型目录同步等 job 时复用 runner 的调度和观测边界。
 
 ### 审核策略
 
@@ -90,9 +94,19 @@
 
 审批 publish 命令生成新的价格历史事件和完整受影响投影。项目级发布工作流已要求投影以事务/版本化批次原子替换，并防止旧重建覆盖新投影。刷新流程沿用这些规则，公共读者只读取最近一次完整成功投影。
 
-数据刷新与应用镜像发布分离。GHCR 镜像和 VPS 手动 pull 用于应用代码/配置版本更新；若现有价格投影由管理审批直接写入数据库，则纯数据发布不应要求每次重新构建镜像。新 importer/job 代码需经既有镜像发布和 VPS 手动更新流程部署，之后调度数据批次通过已部署的管理入口运行。
+数据刷新与应用镜像发布分离。GHCR 镜像和 VPS 手动 pull 用于应用代码/配置版本更新；纯价格数据批次经审核后写投影，不要求每次重建镜像。runner 代码与 app 使用同一 GHCR commit 镜像，但 Compose 中作为独立 worker service 运行，便于 VPS 现有镜像版本/回滚流程同步应用和后台任务代码。
 
 ## 调度与发布节奏
+
+### Scheduler 落点比较与推荐
+
+| 落点 | 优势 | 约束 | 对本项目的适用性 |
+| --- | --- | --- | --- |
+| GitHub Actions `schedule` cron | 上手成本低，有日志和手动触发，直接访问公开源；可先生成 artifact 和差异报告，不需常驻进程。官方文档说明 schedule 用 UTC、只在默认分支运行，负载时可能延迟或丢弃整点任务，公开仓库不活跃 60 天后会禁用。 | 生产 Compose/Postgres 位于 VPS 内网。要让 GitHub-hosted runner 写入批次就需额外暴露受认证的管理 HTTP API、保管写凭据，或引入 self-hosted runner。无论哪种都会与 Owner 选定的内部 job-runner 边界分离。 | 适合阶段 1 只读离线实验和人工审核 artifact；不推荐作为生产批次 writer。 [GitHub schedule 文档](https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#schedule) |
+| Compose 常驻 scheduler/worker | 位于现有 VPS 与 Postgres 私有网络内，不需公网写 API；可访问同版本 app service/store、共享已有配置和运行数据；独立于 Next.js HTTP 进程，可以复用多个定时任务；worker 可单独重启与查看日志。 | 需要部署额外 worker service 和通用 scheduler/run history；确保单实例调度或有数据库 lease；VPS 维护/停机期间任务会延迟，须有补跑机制。runner 代码升级仍走 GHCR 发布及 VPS 手动 pull。 | **推荐。** 在现有 Compose 栈增加独立 `jobs` service，运行同一应用镜像的 worker 命令；任务编排由通用 job runner 管理，Postgres lease 保证唯一执行，执行记录支持故障补跑。 |
+| 应用内 job runner（随 Next.js web 进程启动） | 复用同一应用代码、依赖、配置和数据库连接；少维护一个容器，单副本时能直接调用 service 层。 | web process 重启会影响定时任务；扩容多个 Next.js 副本会重复启动 scheduler，serverless/滚动发布也不保证持续运行；HTTP 流量和长任务共用资源。若另设 advisory lock、run history 和 worker 生命周期管理，最终仍形成后台 worker，只是边界更隐蔽。 | 不推荐把 scheduler 生命周期绑在 Next.js web bootstrap。任务共享应用代码，但放在独立 Compose worker 中，保留同一部署镜像并隔离运行生命周期。 |
+
+生产 job 统一使用 Asia/Singapore 还是 UTC 应在实现时定一个显示时区，存储和锁仍用 UTC。任务至少有 daily cadence、错过后补跑、同一计划窗口只能产生一个批次、重试复用同一 batch 内容与 ID 的约束。新任务只能登记在通用 runner，不在 compose entrypoint 或 Next.js 启动时各自散落 cron。
 
 ### 建议起步节奏
 
@@ -100,9 +114,9 @@
 - 每周一次覆盖报告，统计 19 站点与 64 价格的已映射、已核验、源不可用、源无覆盖和未匹配比例。
 - 官方官网确认按候选变化触发，不做登录或绕过访问控制的抓取。若页面允许自动请求，保持低频并检查 robots/服务条款；第一阶段可由 reviewer 手工打开页面核价。
 - 审核完成后由管理员在工作日批次发布。未来已公布的调价单独按 effective date 到期提醒，不能被采集时间替代。
-- 生产 job 暂停开关、最长执行时间、单次批次 observation 上限和每日异常阈值应在调度上线前确定。job 不持有可直接发布的凭据。
+- 生产 job 暂停开关、最长执行时间、单次批次 observation 上限和每日异常阈值应在调度上线前确定。worker 只需要内部 service access，不持有可审批或直接发布的凭据。
 
-第一阶段可在 GitHub Actions 定时执行只读采集并产出候选 artifact/差异报告，但须先解决各源许可边界。后续可以将 job 迁移到 VPS 或受控 scheduler，以短期凭据将已确认批次提交到管理员入口。无论运行位置，调度身份只能创建 pending batch，不能调用 publish 决策。观察数据源失败时保留最近一次成功快照并报警，不重新提交旧内容。
+第一阶段可在 GitHub Actions 定时执行只读采集并产出候选 artifact/差异报告。生产阶段由 Compose worker 调用内部 observation store 创建待审核批次，管理员继续决定 publish。scheduler 不走对外写接口，也不能调用 publish 决策。观察数据源失败时保留最近一次成功快照并报警，不重新提交旧内容。
 
 ## 失败模式与处理
 
@@ -119,36 +133,42 @@
 | 投影生成失败或过期重建竞争 | 原子发布边界保留旧的完整投影；失败可重试，projection version/checkpoint 阻止旧任务覆盖新版本。 |
 | 发布后确认价格错误 | 用当前复核价生成更正观察；需要回到先前已发布值时，调用现有 rollback 语义，追加恢复事件并记录操作者、原因、源版本和投影版本，不编辑历史快照。 |
 | 官网无法核验或页面只对部分用户可见 | 保留 pending/disputed 状态，不采纳第三方目录值；已发布项保持最后确认的历史事实并暴露核验时间。 |
-| 调度凭据泄露或 job 重复运行 | 最小权限、短期 secret、暂停开关和 idempotency；调度凭据只可创建 pending batch，不能审批或发布。 |
+| 多副本竞争或 job 重复运行 | Postgres lease/advisory lock、计划窗口唯一键与 batch content hash 保障单次执行；失去 lease 的 worker 停止写入。worker 不持有 approve/publish 权限。 |
 
 失败告警应包含 source ID、job/batch ID、错误类别和重试状态，避免输出原始响应、密钥、内部堆栈或未发布数据。保留可审计但不含凭证的源 SHA/HTTP metadata、解析器版本、批次哈希和发布事件。
 
 ## 分阶段落地建议
 
-### 阶段 0：基线与许可核验
+### 阶段 0：基线与逐源覆盖，已完成
 
-1. 把当前 64 条价格导出为只读 baseline，核对其 19 个站点、model/route、单位、币种、地区和官网 URL。
-2. 为四个候选数据源建立逐条覆盖表，记录同一价格口径是否匹配，而不是只看 provider 数量。
-3. 获取/确认各源再利用权限。OpenRouter 在书面确认条款适用范围前排除自动采集。
-4. 统一官网来源引用方式和核验记录字段，标出价格适用条件和未来生效日期。
+从线上 `GET /api/directory` 在 2026-12-04 导出 19 个站点、64 个有价模型，附件 [pricing-refresh-baseline.csv](2026-12-04-pricing-refresh-baseline.csv) 保留站点、路由/canonical model、币种/unit、input/output/cache、观察时间、证据等级和采集时线上 API 的 `generatedAt`。公开 DTO 没返回 price 的 `publicSourceUrl`，因此 64 行的 `priceSourceUrl` 留空，不从猜测补 URL。Owner 提供的 `admin_import` 来源/batch 事实未包含在公开 DTO，基线也不伪造 batch ID。
 
-阶段 0 不改生产值、不接入自动发布，也不改变已有批次。
+[逐条覆盖矩阵](2026-12-04-pricing-refresh-coverage.csv) 给 64 行分别记录四个候选源的 provider aliases、匹配 ID、价格/unit、来源 URL、special/tier 内容及逐行匹配/不匹配原因。匹配规则是对预先映射的 provider ID 范围内作大小写和标点归一化后的 model ID 精确匹配，不做显示名相似度猜测。
+
+| 源 | 当前 64 行中的匹配 | 当前值核对与主要缺口 |
+| --- | ---: | --- |
+| models.dev `api.json?type=all` | 26/64 | 提供 USD/M token 候选价。18 条 USD 可对照的 input/output 中 16 条与 baseline 相同、2 条 DeepSeek 值不同。8 条已匹配的人民币价不能与 USD 数字直接比较。按 provider alias 另有 13 条源内有提供方但无该 route ID，25 条未找到映射后的 provider alias。 |
+| LiteLLM model price map | 18/64 | 2 条出现多个 provider-scoped ID 候选，矩阵标记为歧义。可比到 USD baseline 的条目中 15 条 input/output 相同；人民币价不能直接比较，且源 JSON 行本身未声明 currency。另 15 条 provider alias 存在但没有 route ID，31 条没有映射后的 provider alias。 |
+| OpenRouter `GET /api/v1/models` | 18/64 | 468 个平台 model ID 的一次性快照中有 18 个模型 ID 匹配。其 pricing 是 OpenRouter 平台价格，19 个目标站点均不是 OpenRouter，因此全部只算平台信号、不当作目标站点价格；其中 6 条目标 baseline 为人民币。16 条 provider alias 存在但没有 route ID，30 条没有映射后的 provider alias。 |
+| llm-prices | 5/64 | 命中 OpenAI 1 条、Anthropic 3 条、Google Gemini 1 条；这 5 条与 baseline 的 USD input/output 数值相同。目录本次含 165 个模型记录，另外 4 条 provider alias 存在但无 route ID，55 条没有映射后的 provider alias。矩阵包含该源值，适用 CC BY 4.0 署名要求。 |
+
+采集时间为 `2026-12-04T12:25:23Z` 左右，线上目录响应 `generatedAt=2026-12-04T12:25:23.533Z`。models.dev API 返回 329 个 provider，LiteLLM 映射有 7,335 个 model key，OpenRouter 返回 468 个 model ID，llm-prices 的 `generated` 日期为 `2026-11-06`。models.dev 响应 ETag 为 `W/"b83e26c1d0b46deb38a16cd92bd76cc8"`，LiteLLM 为 `W/"3ef6e6ccf7b0558d837d8f8826fbdd719f070eeed68d836ebf35c9a4c93b56e2"`，llm-prices 为 `W/"5169b7b1ddda896c2afdb779788372e2ee917e3ff10661f33ce0531720e93819"`；OpenRouter 响应未返回 ETag。矩阵/附件只存目标 64 行数据，没有镜像完整上游文件。矩阵中 llm-prices 的价格字段按原样摘录，署名为 [LLM API prices by Ganivra](https://ganivra.com/supported-models)，许可为 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，并新增本次 ID 映射和口径分析列。阶段 0 只读，不改生产值、不接入自动发布，也不改变已有批次。
+
+匹配率是本次快照中 ID 覆盖，不是官方核验率，也不能证明价格正确。基线 64 行当前均未从公开 API 获得官网价格 URL。OpenRouter 的条款风险说明仍适用，Owner 决策允许以公开只读 endpoint 低频访问并不改写条款。各源的实时许可状态和官网事实需在持续运行前再检查。
 
 ### 阶段 1：离线候选和人工刷新
 
-1. 先针对能被 models.dev/LiteLLM 交叉匹配的站点做每日只读快照及差异报告，llm-prices 只补充其明确覆盖的直销 API 价格。
+1. 对 Owner 指定的四个候选源每日各执行一次只读快照及差异报告；models.dev 和 LiteLLM 优先用于 ID 覆盖和差异信号，OpenRouter 仅取公开模型列表 API，llm-prices 只补充其明确覆盖的直销 API 价格。
 2. 人工逐项打开官方定价页确认，再形成版本化 `admin_import` observation batch。
 3. 使用当前已验证的内部导入方式建立 pending batch，走管理队列审核、审批和发布，记录端到端人工耗时及差错。
 4. 连续运行至少两个刷新周期，评估覆盖率、误报、漏报和官网核价时长，再冻结后续自动化字段集。
 
-本阶段生产暂无管理员批次创建 API。若没有可复用的一次性内部导入工具，先实现受控的导入命令/入口作为下一阶段前置工作，不让定时任务直接写数据库。
+### 阶段 2：Compose job runner 与待审批次
 
-### 阶段 2：安全批次创建 API 与调度
-
-1. 增加仅供管理员/受控服务使用的 pending batch 创建接口或内部 job 命令，支持 schema、来源白名单、幂等、审计和事务。
-2. 让每日 job 只生成/提交候选批次并将差异报告附在审核队列，人工仍确认官网值并决定发布。
-3. 为各 JSON 源加入 `ETag`、SHA、成功时间、schema/coverage health 和暂停开关；OpenRouter 只有许可确认后另行接入。
-4. 通过小范围逐步启用和观察期验证重复提交、job 重跑、source stale、DB 写失败、并发审批、投影失败等恢复路径。
+1. 在 Compose 增加与 app 同镜像的独立 `jobs` worker service，建立通用 job registry/run history、Postgres lease、run idempotency、日志/告警和手动暂停/补跑操作。
+2. 让每日价格任务只在官网核价和 contract validation 均通过后调用内部 `ObservationStore.appendBatch()` 创建 pending batch；没有变化时不建空批次。
+3. 用站点和刷新窗口切成小批次。每批只包含同一站点、同一核验周期的已确认变更，控制 reviewer 整批 approve/reject 的影响范围。任何未经官网确认的候选不与可审批数据混批。
+4. OpenRouter 保持公开 GET / 低频的 Owner 约束，仍保留条款风险；其它源各存 ETag、内容 SHA、成功时间、schema/coverage health。验证并发 worker、重复运行、source stale、DB 写失败、整批审核、投影失败及恢复。
 
 ### 阶段 3：选择性自动核验与新鲜度治理
 
@@ -156,13 +176,12 @@
 
 阶段验收指标至少包括：覆盖矩阵完成率、候选映射准确率、官网复核通过率、误报/漏报样本、source freshness、批次重复率、审核延迟、发布失败恢复时间和回滚演练结果。未达标时继续人工刷新，不降低现有发布门槛。
 
-## 待 Owner 评审的决策
+## Owner 决策落实
 
-1. 同意 models.dev 与 LiteLLM 先作为内部候选信号，并在阶段 0 逐项核验 19×64 覆盖吗？
-2. 是否允许把 CC BY 4.0 的 llm-prices 作为次级线索，并在记录中持续保留署名和许可？
-3. OpenRouter 是否要求获取明确书面许可后再考虑自动查询？当前建议先不接入轮询。
-4. 批次创建入口应采用受管理员保护的 HTTP API，还是仅限生产运维的导入命令？两者都应只创建待审批次。
-5. 评审队列是否需要支持逐 observation 发布选择，还是本轮刷新按小批次整体审核？
+- models.dev 与 LiteLLM 以效果优先接入候选检测，按当前 ID 覆盖矩阵建立 provider alias 和 source mapping，官网仍是最终确认。
+- OpenRouter 只调用公开 `GET /api/v1/models`，低频每日一次，不改写条款；服务条款自动化抓取/复制风险在上方源评估和阶段 0 限制中保留。
+- 后台运行按通用 job runner 设计，推荐由现有 Compose 栈托管独立 worker service，未来定时任务共享 scheduler、run history、locking、retry 与 pause。
+- 审核推荐按站点/周期形成小型同质批次整批审核；批内全部价格都必须先完成官网核验。
 
 ## 来源与本地依据
 
@@ -170,6 +189,6 @@
 - LiteLLM 目录与许可：[价格映射 JSON](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json)，[仓库 LICENSE](https://github.com/BerriAI/litellm/blob/main/LICENSE)。
 - OpenRouter：[模型列表 API 文档](https://openrouter.ai/docs/api/api-reference/models/get-models)，[服务条款第 2 节](https://openrouter.ai/terms)。
 - llm-prices：[README](https://github.com/ProdMoh/llm-prices)，[数据 LICENSE](https://github.com/ProdMoh/llm-prices/blob/main/LICENSE)，[价格 schema](https://github.com/ProdMoh/llm-prices/blob/main/schema/prices.schema.json)。
-- 仓库本地依据：[Observation intake 文档](../../observations.md)，[schema](../../../src/contracts/import/observation.ts)，[公开 observation route](../../../src/app/api/observations/route.ts)，[admin queue route](../../../src/app/api/admin/observations/route.ts)，[admin decision route](../../../src/app/api/admin/observations/%5BbatchId%5D/decision/route.ts)，[发布工作流设计](2026-05-24-ai-api-directory-publishing-workflow-design.md)。
+- 仓库本地依据：[Observation intake 文档](../../observations.md)，[schema](../../../src/contracts/import/observation.ts)，[公开 observation route](../../../src/app/api/observations/route.ts)，[admin queue route](../../../src/app/api/admin/observations/route.ts)，[admin decision route](../../../src/app/api/admin/observations/%5BbatchId%5D/decision/route.ts)，[app/Postgres Compose 栈](../../../compose.yaml)，[VPS Compose 栈](../../../deploy/compose.vps-1panel.yaml)，[发布工作流设计](2026-05-24-ai-api-directory-publishing-workflow-design.md)。
 
 \n
