@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { appendPendingObservationBatch, readObservationCounts } from "~/server/jobs/observation-service";
 import { getRegisteredJobs } from "./registry";
 import "./tasks";
 import "./server-only";
@@ -29,17 +30,27 @@ async function ensureRegisteredJobs(): Promise<void> {
 async function enqueueDueJobs(): Promise<void> {
   const now = Date.now();
   for (const job of jobs) {
-    const plannedAt = Math.floor(now / job.intervalMs) * job.intervalMs;
-    const idempotencyKey = `schedule:${plannedAt}`;
-    await sql`
-      INSERT INTO scheduler_runs (job_name, idempotency_key, status, planned_for, input_version)
-      SELECT ${job.name}, ${idempotencyKey}, 'queued', to_timestamp(${plannedAt} / 1000.0), ${job.inputVersion}
-      WHERE EXISTS (
-        SELECT 1 FROM scheduler_jobs
-        WHERE job_name = ${job.name} AND paused = false
-      )
-      ON CONFLICT (job_name, idempotency_key) DO NOTHING
+    const currentWindow = Math.floor(now / job.intervalMs) * job.intervalMs;
+    const [latest] = await sql<{ plannedFor: Date | null }[]>`
+      SELECT max(planned_for) AS "plannedFor"
+      FROM scheduler_runs
+      WHERE job_name = ${job.name}
     `;
+    const firstWindow = latest?.plannedFor
+      ? latest.plannedFor.getTime() + job.intervalMs
+      : currentWindow;
+    for (let plannedAt = firstWindow; plannedAt <= currentWindow; plannedAt += job.intervalMs) {
+      const idempotencyKey = `schedule:${plannedAt}`;
+      await sql`
+        INSERT INTO scheduler_runs (job_name, idempotency_key, status, planned_for, input_version)
+        SELECT ${job.name}, ${idempotencyKey}, 'queued', to_timestamp(${plannedAt} / 1000.0), ${job.inputVersion}
+        WHERE EXISTS (
+          SELECT 1 FROM scheduler_jobs
+          WHERE job_name = ${job.name} AND paused = false
+        )
+        ON CONFLICT (job_name, idempotency_key) DO NOTHING
+      `;
+    }
   }
 }
 
@@ -64,6 +75,7 @@ async function readQueuedRuns(): Promise<QueuedRun[]> {
     SELECT run_id, job_name, attempt, input_version
     FROM scheduler_runs
     WHERE status = 'queued'
+      AND available_at <= now()
       AND EXISTS (
         SELECT 1 FROM scheduler_jobs
         WHERE scheduler_jobs.job_name = scheduler_runs.job_name
@@ -140,6 +152,10 @@ async function runOne(run: {
         attempt: claimed.attempt,
         inputVersion: run.input_version,
         signal: controller.signal,
+        observations: {
+          readCounts: readObservationCounts,
+          appendPendingBatch: appendPendingObservationBatch,
+        },
       });
       if (timedOut) throw Object.assign(new Error("Job timed out"), { category: "timeout" });
       await sql`
@@ -156,13 +172,25 @@ async function runOne(run: {
           ? error.category
           : "job_failed";
       const message = String(error instanceof Error ? error.message : error).slice(0, 1_000);
-      await sql`
-        UPDATE scheduler_runs
-        SET status = 'failed', completed_at = now(), heartbeat_at = NULL,
-            error_category = ${category}, error_message = ${message}
-        WHERE run_id = ${run.run_id}
-      `;
-      console.error(JSON.stringify({ event: "job_failed", jobName: run.job_name, runId: run.run_id, category, message }));
+      const shouldRetry = !timedOut && claimed.attempt < 3;
+      if (shouldRetry) {
+        const delaySeconds = Math.min(300, 30 * 2 ** (claimed.attempt - 1));
+        await sql`
+          UPDATE scheduler_runs
+          SET status = 'queued', completed_at = NULL, heartbeat_at = NULL,
+              available_at = now() + (${delaySeconds} * interval '1 second'),
+              error_category = ${category}, error_message = ${message}
+          WHERE run_id = ${run.run_id}
+        `;
+      } else {
+        await sql`
+          UPDATE scheduler_runs
+          SET status = 'failed', completed_at = now(), heartbeat_at = NULL,
+              error_category = ${category}, error_message = ${message}
+          WHERE run_id = ${run.run_id}
+        `;
+      }
+      console.error(JSON.stringify({ event: shouldRetry ? "job_retry_scheduled" : "job_failed", jobName: run.job_name, runId: run.run_id, category, message }));
     } finally {
       clearTimeout(timeout);
       clearInterval(heartbeat);

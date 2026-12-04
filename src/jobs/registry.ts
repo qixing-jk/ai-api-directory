@@ -5,6 +5,13 @@ export type JobResult = {
   readonly resultSummary?: JsonValue;
 };
 
+export type JobContext = {
+  readonly observations: {
+    readCounts(): Promise<import("~/server/observations/store").ObservationCounts>;
+    appendPendingBatch(batch: import("~/contracts/import/observation").ObservationBatchInput): Promise<import("~/server/observations/store").ObservationReceipt>;
+  };
+};
+
 export type RegisteredJob = {
   readonly name: string;
   readonly intervalMs: number;
@@ -15,7 +22,7 @@ export type RegisteredJob = {
     attempt: number;
     inputVersion: string;
     signal: AbortSignal;
-  }) => Promise<JobResult | void>;
+  } & JobContext) => Promise<JobResult | void>;
 };
 
 const jobs = new Map<string, RegisteredJob>();

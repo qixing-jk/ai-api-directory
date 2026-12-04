@@ -44,7 +44,7 @@ for (const file of ["compose.yaml", "deploy/compose.vps-1panel.yaml"]) {
       assert.equal(config.services.jobs.image, `${appImage}:${appTag}`);
       assert.deepEqual(config.services.jobs.command, ["node", ".next/jobs/jobs/worker.js"]);
       assert.equal(config.services.jobs.depends_on.migrate.condition, "service_completed_successfully");
-      assert.equal(config.services.jobs.healthcheck.disable, true);
+      assert.deepEqual(config.services.jobs.healthcheck.test, ["CMD", "node", "-e", "process.kill(1, 0)"]);
       assert.deepEqual(config.services.app.ports.map(({ host_ip, published }) => ({ host_ip, published })), [
         { host_ip: "127.0.0.1", published: "3210" },
       ]);
@@ -54,7 +54,7 @@ for (const file of ["compose.yaml", "deploy/compose.vps-1panel.yaml"]) {
       assert.equal(config.services.jobs.image, `${appImage}:${appTag}`);
       assert.deepEqual(config.services.jobs.command, ["node", ".next/jobs/jobs/worker.js"]);
       assert.equal(config.services.jobs.depends_on.migrate.condition, "service_completed_successfully");
-      assert.equal(config.services.jobs.healthcheck.disable, true);
+      assert.deepEqual(config.services.jobs.healthcheck.test, ["CMD", "node", "-e", "process.kill(1, 0)"]);
     }
   });
 }
@@ -79,7 +79,7 @@ test("Docker image pair migrates Postgres and serves the production app", { time
 
     const deadline = Date.now() + 60_000;
     let scheduledRunStatus = "";
-    while (Date.now() < deadline && scheduledRunStatus !== "succeeded") {
+    while (Date.now() < deadline && scheduledRunStatus !== "succeeded|true") {
       scheduledRunStatus = compose(
         "exec", "-T", "postgres", "psql", "-U", "directory", "-d", "directory", "-Atc",
         "SELECT r.status || '|' || (r.result_summary <> '{}'::jsonb)::text FROM scheduler_runs r JOIN scheduler_jobs j USING (job_name) WHERE j.job_name = 'observation-store-health' ORDER BY r.created_at DESC LIMIT 1",
@@ -105,7 +105,7 @@ test("Docker image pair migrates Postgres and serves the production app", { time
       }
     `);
   } catch (error) {
-    console.error(compose("logs", "--no-color", "--tail", "100", "app", "migrate", "postgres"));
+    console.error(compose("logs", "--no-color", "--tail", "100", "app", "jobs", "migrate", "postgres"));
     throw error;
   } finally {
     compose("down", "--volumes", "--remove-orphans");

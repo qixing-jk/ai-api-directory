@@ -111,6 +111,13 @@ describe("admin observation batch creation", () => {
       body: "{}",
     }));
     expect(oversized.status).toBe(413);
+
+    const streamedOversized = await POST(new Request("https://directory.test/api/admin/observations/batches", {
+      method: "POST",
+      headers,
+      body: " ".repeat(300_000),
+    }));
+    expect(streamedOversized.status).toBe(413);
   });
 
   it("reports invalid JSON and unavailable observation storage", async () => {

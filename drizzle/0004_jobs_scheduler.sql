@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS scheduler_runs (
   completed_at timestamptz,
   heartbeat_at timestamptz,
   attempt integer NOT NULL DEFAULT 0,
+  available_at timestamptz NOT NULL DEFAULT now(),
   input_version text,
   batch_ids jsonb NOT NULL DEFAULT '[]'::jsonb,
   result_summary jsonb NOT NULL DEFAULT '{}'::jsonb,
