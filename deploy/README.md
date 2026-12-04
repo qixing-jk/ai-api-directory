@@ -4,7 +4,7 @@ This guide takes a fresh Linux VPS with a domain name to a running, HTTPS-enable
 installation, then covers updates, backups and rollback. It assumes you can copy
 and paste shell commands and edit a text file; no Docker knowledge is required.
 
-Both production stacks pull their app and migration images from GHCR. GitHub Actions builds and verifies the pair for every pull request and publishes successful `main` commits. The Caddy stack is defined by three files at the repository root and the Caddy config in this directory:
+Both production stacks pull their public app and migration images anonymously from GHCR. GitHub Actions builds and verifies the pair for every pull request and publishes successful `main` commits. The Caddy stack is defined by three files at the repository root and the Caddy config in this directory:
 
 | File | Purpose |
 | --- | --- |
@@ -46,14 +46,15 @@ and `caddy-config` (TLS certificates). `docker compose down` keeps them;
   docker compose version
   ```
 
-- A GitHub token with `read:packages` access to pull the repository's GHCR
-  images. Log in on the VPS before the first pull:
-
-  ```bash
-  echo '<github-token-with-read-packages>' | docker login ghcr.io -u <github-username> --password-stdin
-  ```
-
 - Access to the repository (URL below is a placeholder).
+
+The default GHCR images are public and can be pulled without logging in.
+Only if you change the package visibility to private, log in on the VPS with
+a GitHub token that has `read:packages` scope and access to those packages.
+
+```bash
+echo '<github-token-with-read-packages>' | docker login ghcr.io -u <github-username> --password-stdin
+```
 
 ## First deploy
 
@@ -156,6 +157,10 @@ can when it runs with host networking (the default for the 1Panel OpenResty
 runtime).
 
 ### 1. Get the deployment files
+
+The default GHCR images are public and support anonymous pulls. If you change
+the package visibility to private, follow the login instructions in
+[Before you start](#before-you-start) before pulling.
 
 GitHub Actions builds and publishes both `linux/amd64` images for every successful push to `main`. The immutable release tag uses the full commit SHA: `sha-<full-commit-SHA>`. The mutable `main` tag tracks the latest successful `main` workflow run. Find the commit SHA and run link in the Docker workflow summary, then copy `deploy/compose.vps-1panel.yaml` and `deploy/env.production.example` to `~/ai-api-directory` on the VPS:
 
