@@ -213,6 +213,17 @@ describe("public directory presentation", () => {
     expect(await readSiteDetailViewModel("en", "unpublished-site")).toBeNull();
   });
 
+  it("renders curated site summaries in the selected locale", async () => {
+    const model = await readSiteDetailViewModel("zh-cn", "xai");
+    expect(model?.summary).toBe(zhCN.Directory.summaries.xai);
+    render(
+      <NextIntlClientProvider locale="zh-CN" messages={zhCN}>
+        <SiteDetail model={model!} locale="zh-cn" />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText(zhCN.Directory.summaries.xai)).toBeVisible();
+  });
+
   it("renders published model prices on the site detail page", async () => {
     const model = await readSiteDetailViewModel("en", "openai");
     render(

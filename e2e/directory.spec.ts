@@ -11,7 +11,27 @@ test("public directory API excludes withdrawn services", async ({ request }) => 
   expect(response.status()).toBe(200);
   expect(
     (await response.json()).sites.map((site: { slug: string }) => site.slug).sort(),
-  ).toEqual(["anthropic", "deepseek", "google-gemini", "openai"]);
+  ).toEqual([
+    "ai21",
+    "aliyun-bailian",
+    "anthropic",
+    "baichuan",
+    "baidu-qianfan",
+    "cohere",
+    "deepseek",
+    "google-gemini",
+    "hunyuan",
+    "iflytek-spark",
+    "minimax",
+    "mistral",
+    "openai",
+    "reka",
+    "sensenova",
+    "stepfun",
+    "volcengine-ark",
+    "xai",
+    "zhipu",
+  ]);
 
   for (const slug of ["openrouter", "siliconflow", "groq", "together-ai"]) {
     const filtered = await request.get(`/api/directory?slug=${slug}`);
@@ -20,9 +40,9 @@ test("public directory API excludes withdrawn services", async ({ request }) => 
   }
 });
 
-test("directory renders the four official model providers", async ({ page }) => {
+test("directory renders the nineteen official model providers", async ({ page }) => {
   await page.goto("/zh-cn");
-  await expect(page.getByTestId(ids.row)).toHaveCount(4);
+  await expect(page.getByTestId(ids.row)).toHaveCount(19);
   await expect(page.getByTestId(ids.detail("openai"))).toHaveAttribute(
     "href",
     "/zh-cn/sites/openai",
@@ -71,14 +91,14 @@ test("keyboard search works in both views and comparison copies full endpoints",
   await search.press("Escape");
   await expect(search).not.toBeFocused();
   await expect(search).toHaveValue("");
-  await expect(table.getByTestId(ids.row)).toHaveCount(4);
+  await expect(table.getByTestId(ids.row)).toHaveCount(19);
   await page.getByTestId(ids.view("table")).focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByTestId(ids.view("grid"))).toHaveAttribute(
     "aria-selected",
     "true",
   );
-  await expect(page.getByTestId(ids.row)).toHaveCount(4);
+  await expect(page.getByTestId(ids.row)).toHaveCount(19);
 });
 
 test("locale switching preserves the site detail route", async ({ page }) => {
@@ -264,7 +284,7 @@ test("exports the complete directory and navigates to a detail with intact API p
   const download = await downloadEvent;
   const exported = JSON.parse(await readFile((await download.path())!, "utf8"));
   expect(exported.schemaVersion).toBe("1");
-  expect(exported.sites).toHaveLength(4);
+  expect(exported.sites).toHaveLength(19);
   await page.getByTestId(ids.detail("google-gemini")).click();
   await expect(page).toHaveURL(/\/zh-cn\/sites\/google-gemini$/);
   await expect(page.getByTestId(ids.endpoint("api"))).toHaveText(
@@ -300,7 +320,7 @@ test("filters combine, survive reload and back, and clear from an empty result",
   await expect(page.getByTestId(ids.empty)).toBeVisible();
   await page.getByTestId(ids.clear).click();
   await expect(page).toHaveURL(/\/en$/);
-  await expect(page.getByTestId(ids.row)).toHaveCount(4);
+  await expect(page.getByTestId(ids.row)).toHaveCount(19);
 });
 
 test("clearing all site filters discards a pending search", async ({ page }) => {
@@ -338,7 +358,7 @@ test("site filters draft in the 390px drawer and apply a shareable price-and-cap
   await page.screenshot({ path: join(process.cwd(), "playwright-report", "phase3-models", "site-filter-drawer-390.png"), fullPage: true, animations: "disabled" });
   await page.getByTestId(ids.filterApply).click();
   await expect(page).toHaveURL(/type=model_provider$/);
-  await expect(page.getByTestId(ids.resultCount)).toContainText("4");
+  await expect(page.getByTestId(ids.resultCount)).toContainText("19");
   await expectMobileFit(page);
   await page.getByTestId(ids.search).fill("no-such-service");
   await page.getByTestId(ids.search).press("Enter");
@@ -347,7 +367,7 @@ test("site filters draft in the 390px drawer and apply a shareable price-and-cap
   await expectAccessible(page, "mobile-directory-empty");
   await page.getByTestId(ids.clear).click();
   await expect(page).toHaveURL("/en");
-  await expect(page.getByTestId(ids.row)).toHaveCount(4);
+  await expect(page.getByTestId(ids.row)).toHaveCount(19);
   await page.getByTestId(ids.detail("openai")).click();
   await expect(page).toHaveURL("/en/sites/openai");
   await expect(page.getByTestId(ids.endpoint("api"))).toBeVisible();
