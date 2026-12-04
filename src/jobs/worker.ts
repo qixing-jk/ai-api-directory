@@ -35,6 +35,7 @@ async function enqueueDueJobs(): Promise<void> {
       SELECT max(planned_for) AS "plannedFor"
       FROM scheduler_runs
       WHERE job_name = ${job.name}
+        AND idempotency_key LIKE 'schedule:%'
     `;
     const firstWindow = latest?.plannedFor
       ? latest.plannedFor.getTime() + job.intervalMs

@@ -34,7 +34,7 @@ export function registerJob(job: RegisteredJob): void {
   if (!Number.isSafeInteger(job.intervalMs) || job.intervalMs < 60_000) {
     throw new Error(`Invalid interval for scheduler job ${job.name}`);
   }
-  if (!Number.isSafeInteger(job.timeoutMs) || job.timeoutMs < 1_000) {
+  if (!Number.isSafeInteger(job.timeoutMs) || job.timeoutMs < 1_000 || job.timeoutMs > 2_147_483_647) {
     throw new Error(`Invalid timeout for scheduler job ${job.name}`);
   }
   if (jobs.has(job.name)) {

@@ -4,6 +4,10 @@ import { GET, POST } from "./route";
 import * as schedulerStore from "~/server/jobs/store";
 
 vi.mock("server-only", () => ({}));
+vi.mock("~/jobs/registry", () => ({
+  getRegisteredJobs: () => [{ name: "pricing-refresh" }],
+}));
+vi.mock("~/jobs/tasks", () => ({}));
 vi.mock("~/server/jobs/store", () => ({
   readRegisteredJobNames: vi.fn(async () => [{ name: "pricing-refresh", paused: false }]),
   listJobRuns: vi.fn(async () => [{ runId: "run-1", status: "succeeded" }]),
@@ -122,13 +126,14 @@ describe("admin scheduler API", () => {
     }));
     expect(unsupportedAction.status).toBe(400);
 
-    vi.mocked(schedulerStore.enqueueJobRun).mockResolvedValueOnce({ status: "not_found" });
+    vi.mocked(schedulerStore.enqueueJobRun).mockClear();
     const missing = await POST(new Request(url, {
       method: "POST",
       headers,
       body: JSON.stringify({ action: "trigger", jobName: "missing-job", idempotencyKey: "x" }),
     }));
     expect(missing.status).toBe(404);
+    expect(schedulerStore.enqueueJobRun).not.toHaveBeenCalled();
 
     vi.mocked(schedulerStore.pauseJob).mockResolvedValueOnce(null);
     const missingPause = await POST(new Request(url, {

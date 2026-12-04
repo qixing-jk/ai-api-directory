@@ -38,6 +38,7 @@ describe("scheduled job registry", () => {
     expect(() => registerJob({ ...job, name: "Invalid" })).toThrow("Invalid scheduler job name");
     expect(() => registerJob({ ...job, intervalMs: 59_999 })).toThrow("Invalid interval");
     expect(() => registerJob({ ...job, timeoutMs: 999 })).toThrow("Invalid timeout");
+    expect(() => registerJob({ ...job, name: "long-timeout", timeoutMs: 2_147_483_648 })).toThrow("Invalid timeout");
     expect(getRegisteredJobs()).toHaveLength(registeredCount);
   });
 
