@@ -91,11 +91,11 @@ describe("site comparison workspace", () => {
     await renderWorkspace("sites=openai");
     const search = screen.getByTestId(ids.slotSearch(1));
     expect(search).toHaveFocus();
-    await user.type(search, "groq");
-    const option = screen.getByTestId(ids.slotOption(1, "groq"));
+    await user.type(search, "deepseek");
+    const option = screen.getByTestId(ids.slotOption(1, "deepseek"));
     expect(option).toHaveAttribute(
       "href",
-      expect.stringContaining("sites=openai%2Cgroq"),
+      expect.stringContaining("sites=openai%2Cdeepseek"),
     );
     expect(within(option).getByText("Bookmark only")).toBeVisible();
     expect(screen.queryByTestId(ids.slotOption(1, "openai"))).not.toBeInTheDocument();
@@ -104,22 +104,22 @@ describe("site comparison workspace", () => {
   });
 
   it("offers swap, reorder and remove actions on each filled slot", async () => {
-    await renderWorkspace("sites=openai,siliconflow,groq");
+    await renderWorkspace("sites=openai,deepseek,anthropic");
     expect(screen.getByTestId(ids.slotSwap(0))).toBeVisible();
     expect(screen.getByTestId(ids.slotRemove(1))).toHaveAttribute(
       "href",
-      expect.stringContaining("sites=openai%2Cgroq"),
+      expect.stringContaining("sites=openai%2Canthropic"),
     );
     expect(screen.getByTestId(ids.slotMoveRight(0))).toHaveAttribute(
       "href",
-      expect.stringContaining("sites=siliconflow%2Copenai%2Cgroq"),
+      expect.stringContaining("sites=deepseek%2Copenai%2Canthropic"),
     );
     expect(screen.getByTestId(ids.slotMoveLeft(0))).toBeDisabled();
     expect(screen.getByTestId(ids.slotMoveRight(2))).toBeDisabled();
   });
 
   it("restores focus after slot changes and treats unavailable session storage as optional", async () => {
-    await renderWorkspace("sites=openai,groq");
+    await renderWorkspace("sites=openai,deepseek");
     fireEvent.click(screen.getByTestId(ids.slotMoveRight(0)));
     expect(sessionStorage.getItem(compareFocusStorageKey)).toBe(ids.slot(1));
 
@@ -134,7 +134,7 @@ describe("site comparison workspace", () => {
   });
 
   it("renders desktop and mobile matrices and toggles differences only", async () => {
-    await renderWorkspace("sites=openai,groq");
+    await renderWorkspace("sites=openai,deepseek");
     const desktop = screen.getByTestId(ids.desktopMatrix);
     const mobile = screen.getByTestId(ids.mobileMatrix);
     expect(desktop).toHaveClass("hidden", "md:block");
@@ -148,7 +148,7 @@ describe("site comparison workspace", () => {
   });
 
   it("hides identical rows and collapses fully identical groups when differences only is on", async () => {
-    await renderWorkspace("sites=openai,groq&diff=1");
+    await renderWorkspace("sites=openai,deepseek&diff=1");
     const desktop = screen.getByTestId(ids.desktopMatrix);
     expect(
       within(desktop).queryByRole("rowheader", { name: /All API Hub support/ }),
@@ -265,7 +265,7 @@ describe("site comparison workspace", () => {
   });
 
   it("shows the empty coverage state when the selected sites publish no models", async () => {
-    await renderWorkspace("sites=openai,groq");
+    await renderWorkspace("sites=openai,deepseek");
     const coverage = screen.getByTestId(ids.coverageSection);
     expect(within(coverage).getByTestId(ids.empty)).toBeVisible();
     expect(

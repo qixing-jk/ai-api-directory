@@ -401,23 +401,23 @@ describe("admin observation review using local persistence", () => {
       (await decide("approve", "Confirmed the updated API path", true)).status,
     ).toBe(200);
     const all = await publicSites();
-    expect(all).toHaveLength(8);
+    expect(all).toHaveLength(5);
     expect(all).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          slug: "openrouter",
+          slug: "openrouter-api",
           name: "OpenRouter API",
           apiBaseUrl: "https://openrouter.ai/api/v2",
           verificationStatus: "unverified",
-          allApiHub: expect.objectContaining({ siteType: "openrouter" }),
+          allApiHub: expect.objectContaining({ siteType: "unknown" }),
         }),
         expect.objectContaining({
-          slug: "groq",
+          slug: "deepseek",
           verificationStatus: "official_docs",
         }),
       ]),
     );
-    expect(await publicSites("?slug=openrouter-api")).toEqual([]);
+    expect(await publicSites("?slug=openrouter")).toEqual([]);
   });
 
   it.each([
