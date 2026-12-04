@@ -54,10 +54,10 @@ COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/jobs ./.next/jobs
-# The separately compiled worker keeps the postgres client as a runtime dependency.
-COPY --from=builder --chown=node:node /app/node_modules/postgres ./node_modules/postgres
-COPY --from=builder --chown=node:node /app/node_modules/drizzle-orm ./node_modules/drizzle-orm
-COPY --from=builder --chown=node:node /app/node_modules/zod ./node_modules/zod
+# The standalone trace does not include dependencies of the separately compiled worker.
+COPY --from=builder --chown=node:node /app/node_modules/.pnpm/postgres@3.4.9/node_modules/postgres ./node_modules/postgres
+COPY --from=builder --chown=node:node /app/node_modules/.pnpm/drizzle-orm@0.45.2_@electric-sql+pglite@0.6.1_postgres@3.4.9/node_modules/drizzle-orm ./node_modules/drizzle-orm
+COPY --from=builder --chown=node:node /app/node_modules/.pnpm/zod@4.4.3/node_modules/zod ./node_modules/zod
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
