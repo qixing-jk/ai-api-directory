@@ -94,7 +94,7 @@ with every optional capability off.
 ### 3. Pull the verified image pair
 
 ```bash
-docker compose pull app migrate
+docker compose pull app migrate jobs
 ```
 
 Use `APP_TAG=sha-<full-commit-SHA>` from the repository commit you are deploying. GitHub Actions publishes both images for every successful push to `main`; pull requests build and run the Docker verification without publishing. The shorter `main` tag tracks the most recent successful `main` build.
@@ -106,7 +106,7 @@ docker compose up -d
 ```
 
 Compose starts Postgres, waits for it to be healthy, runs the `migrate` service
-to completion, then starts the app and Caddy. Caddy requests the certificate
+to completion, then starts the app, jobs worker, and Caddy. Caddy requests the certificate
 on first start; that can take up to a minute after DNS and ports are correct.
 
 ### 5. Check it worked
@@ -206,19 +206,21 @@ Expected: `200`. If it fails, see
 [1Panel variant troubleshooting](#1panel-variant-troubleshooting).
 
 The jobs worker should remain running and log `jobs_worker_started`. It uses
-the same image tag and database as the app. Register task modules in
-`src/jobs/tasks.mjs` through `registerJob` in `src/jobs/registry.mjs`. New jobs
-must call application services that append observations and must not perform
-review or publication decisions.
+the same image tag and database as the app. The initial
+`observation-store-health` job verifies the observation store daily. Register
+additional jobs in `src/jobs/tasks.ts` through `registerJob` in
+`src/jobs/registry.ts`. Scheduled tasks can append observations through the
+observation intake service and do not perform review or publication decisions.
 
 After deployment, verify the authenticated management endpoints with the
 administrator token. `GET /api/admin/jobs` returns registered jobs and the
 latest 25 runs per job. `POST /api/admin/jobs` accepts a `trigger` command with
 `jobName` and a stable `idempotencyKey`, or `pause`/`resume` commands. A
-successful trigger returns HTTP 202 and creates a queued run. The worker
-records its start, attempt, result, batch IDs, and structured failure in
-Postgres. Verify a run appears in the GET response and reaches `succeeded` or
-`failed`, and verify pause/resume by checking the job's `paused` value.
+successful trigger returns HTTP 202 and creates a queued run. A retried key
+returns the existing run. The worker records its start, attempt, result, batch
+IDs, and structured failure in Postgres. Verify a run appears in the GET
+response and reaches `succeeded` or `failed`, and verify pause/resume by
+checking the job's `paused` value.
 
 The administrator batch intake is `POST /api/admin/observations/batches` with
 an `admin_import` ObservationBatch and the same bearer token. Re-submit the
@@ -269,11 +271,18 @@ The previous `sha-<commit-SHA>` image pair remains available in GHCR as the roll
 
 ### Rolling back this variant
 
+When rolling back to an image tag published before the jobs worker existed,
+stop and remove the worker before selecting the older tag. Start only the app
+after the rollback so Compose does not repeatedly restart a container whose
+image lacks the worker entrypoint.
+
 ```bash
 cd ~/ai-api-directory
+docker compose -f compose.vps-1panel.yaml stop jobs
+docker compose -f compose.vps-1panel.yaml rm -f jobs
 nano .env                                   # set APP_TAG=sha-<previous-commit-SHA>
 docker compose -f compose.vps-1panel.yaml pull app migrate jobs
-docker compose -f compose.vps-1panel.yaml up -d
+docker compose -f compose.vps-1panel.yaml up -d app
 ```
 
 The database is untouched. Migrations that already ran stay applied; this is
@@ -342,7 +351,7 @@ After the chosen `main` commit completes its Docker workflow, pull its immutable
 # 1. Back up first (see Backups)
 # 2. Pin and pull the verified image pair
 nano .env                                   # set APP_TAG=sha-<full-commit-SHA>
-docker compose pull app migrate
+docker compose pull app migrate jobs
 
 # 3. Apply: this reruns migrations, then recreates the app
 docker compose up -d
@@ -352,16 +361,21 @@ docker compose ps
 curl -fsS -o /dev/null -w '%{http_code}\n' https://directory.example.com/en
 ```
 
-The app restarts in a few seconds. `docker compose up -d` alone is enough after a non-image `.env` change. `docker compose pull app migrate` fetches the selected pair. `SITE_URL` is baked into static metadata (robots, canonical URLs) at build time; a domain change requires a successful Actions run after updating the `SITE_URL` repository variable.
+The app restarts in a few seconds. `docker compose up -d` alone is enough after a non-image `.env` change. `docker compose pull app migrate jobs` fetches the selected images. `SITE_URL` is baked into static metadata (robots, canonical URLs) at build time; a domain change requires a successful Actions run after updating the `SITE_URL` repository variable.
 
 ## Rollback
 
 ### Roll back the application
 
+When rolling back to an image tag published before the jobs worker existed,
+stop and remove the worker first, then start only the app and Caddy.
+
 ```bash
+docker compose stop jobs
+docker compose rm -f jobs
 nano .env                              # set APP_TAG=sha-<previous-commit-SHA>
-docker compose pull app migrate
-docker compose up -d
+docker compose pull app migrate jobs
+docker compose up -d app caddy
 ```
 
 Database data is untouched. Migrations that already ran stay applied, which is

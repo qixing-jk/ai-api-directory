@@ -43,7 +43,8 @@ export async function POST(request: Request): Promise<Response> {
     if (command.action === "trigger" && typeof command.idempotencyKey === "string" && /^[A-Za-z0-9._:-]{1,128}$/.test(command.idempotencyKey)) {
       const result = await enqueueJobRun(command.jobName, `manual:${command.idempotencyKey}`);
       if (result.status === "not_found") return adminJson({ error: "scheduler_job_not_found" }, 404);
-      return adminJson(result, 202);
+      const statusCode = result.status === "queued" || result.status === "running" ? 202 : 200;
+      return adminJson(result, statusCode);
     }
     if (command.action === "pause" || command.action === "resume") {
       const result = await pauseJob(command.jobName, command.action === "pause");

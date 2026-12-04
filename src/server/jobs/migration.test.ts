@@ -16,7 +16,7 @@ describe("scheduler persistence migration", () => {
     clients.push(client);
     await migrate(drizzle(client), { migrationsFolder: "drizzle" });
 
-    await client.query("INSERT INTO scheduler_jobs (job_name) VALUES ('pricing-refresh')");
+    await client.query("INSERT INTO scheduler_jobs (job_name, input_version) VALUES ('pricing-refresh', 'test-v1')");
     const inserted = await client.query(
       "INSERT INTO scheduler_runs (job_name, idempotency_key, status, planned_for) VALUES ('pricing-refresh', 'manual:once', 'queued', now()) RETURNING run_id",
     );
@@ -25,6 +25,13 @@ describe("scheduler persistence migration", () => {
     );
     expect(inserted.rows).toHaveLength(1);
     expect(replay.rows).toHaveLength(0);
+    const runId = (inserted.rows[0] as { run_id: string }).run_id;
+    await client.query(
+      "UPDATE scheduler_runs SET result_summary = '{\"siteCount\": 19}'::jsonb WHERE run_id = $1",
+      [runId],
+    );
+    const result = await client.query("SELECT result_summary FROM scheduler_runs WHERE run_id = $1", [runId]);
+    expect((result.rows[0] as { result_summary: unknown }).result_summary).toEqual({ siteCount: 19 });
     await expect(client.query(
       "INSERT INTO scheduler_runs (job_name, idempotency_key, status, planned_for) VALUES ('pricing-refresh', 'invalid', 'publishing', now())",
     )).rejects.toThrow();

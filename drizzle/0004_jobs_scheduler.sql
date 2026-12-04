@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS scheduler_jobs (
   job_name text PRIMARY KEY,
   paused boolean NOT NULL DEFAULT false,
+  input_version text NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 --> statement-breakpoint
@@ -13,9 +14,11 @@ CREATE TABLE IF NOT EXISTS scheduler_runs (
   planned_for timestamptz NOT NULL,
   started_at timestamptz,
   completed_at timestamptz,
+  heartbeat_at timestamptz,
   attempt integer NOT NULL DEFAULT 0,
   input_version text,
   batch_ids jsonb NOT NULL DEFAULT '[]'::jsonb,
+  result_summary jsonb NOT NULL DEFAULT '{}'::jsonb,
   error_category text,
   error_message text,
   created_at timestamptz NOT NULL DEFAULT now(),

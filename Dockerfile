@@ -33,6 +33,7 @@ ARG SITE_URL
 RUN test -n "$SITE_URL" || (echo "SITE_URL build arg is required" >&2; exit 1)
 ENV SITE_URL=$SITE_URL
 RUN pnpm build
+RUN node scripts/build-jobs.mjs
 
 # One-shot migration image. Keeps drizzle-kit (a devDependency) and the
 # checked-in migrations, so `pnpm db:migrate` runs exactly as documented.
@@ -52,8 +53,7 @@ WORKDIR /app
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
-COPY --from=builder --chown=node:node /app/scripts/jobs.mjs ./scripts/jobs.mjs
-COPY --from=builder --chown=node:node /app/src/jobs ./src/jobs
+COPY --from=builder --chown=node:node /app/.next/jobs ./.next/jobs
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

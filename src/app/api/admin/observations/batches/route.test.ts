@@ -93,7 +93,39 @@ describe("admin observation batch creation", () => {
   });
 
   it("rejects non-admin-import sources", async () => {
-    const response = await POST(request({ ...batch, source: "all_api_hub_extension" }));
+    const response = await POST(request({ ...batch, source: "curated_seed" }));
     expect(response.status).toBe(400);
+  });
+
+  it("rejects non-JSON and oversized requests", async () => {
+    const wrongType = await POST(new Request("https://directory.test/api/admin/observations/batches", {
+      method: "POST",
+      headers: { authorization: headers.authorization, "content-type": "text/plain" },
+      body: "{}",
+    }));
+    expect(wrongType.status).toBe(415);
+
+    const oversized = await POST(new Request("https://directory.test/api/admin/observations/batches", {
+      method: "POST",
+      headers: { ...headers, "content-length": "300000" },
+      body: "{}",
+    }));
+    expect(oversized.status).toBe(413);
+  });
+
+  it("reports invalid JSON and unavailable observation storage", async () => {
+    const malformed = await POST(new Request("https://directory.test/api/admin/observations/batches", {
+      method: "POST",
+      headers,
+      body: "not json",
+    }));
+    expect(malformed.status).toBe(400);
+
+    const invalidShape = await POST(request(null));
+    expect(invalidShape.status).toBe(400);
+
+    vi.stubEnv("OBSERVATION_STORE", "invalid");
+    const unavailable = await POST(request(batch));
+    expect(unavailable.status).toBe(503);
   });
 });

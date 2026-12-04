@@ -4,7 +4,7 @@
 
 本文定义价格候选的定期发现、官网确认、批次审核、发布及恢复机制。本文和阶段 0 附件是研究结果，不实现接口、调度器或抓取器。
 
-当前线上公开目录有 19 个官方站点和 64 条带价模型。Owner 说明这些价格来自一次性 `admin_import` observation batch，经过审核后进入公开投影。本次从公开的 `GET https://apidir.qixing1217.top/api/directory` 只读导出 64 条价格，生产 DTO 不返回原始批次 ID 或 price source URL。当前本地分支的 curated snapshot 不能重现该 64 条线上基线，因此附件记录了线上 API、响应 `generatedAt` 和采集时间。价格事实可沿用现有的 observation contract、candidate/evidence、review 和 published projection 路径。生产没有创建管理员导入批次的管理 API。现有 `/api/observations` 是受 feature flag 控制的扩展观测入口，只接收允许的扩展来源，不能代替管理员导入入口。管理员 observation API 提供队列读取和批次决策。
+当前线上公开目录有 19 个官方站点和 64 条带价模型。Owner 说明这些价格来自一次性 `admin_import` observation batch，经过审核后进入公开投影。本次从公开的 `GET https://apidir.qixing1217.top/api/directory` 只读导出 64 条价格，生产 DTO 不返回原始批次 ID 或 price source URL。当前本地分支的 curated snapshot 不能重现该 64 条线上基线，因此附件记录了线上 API、响应 `generatedAt` 和采集时间。价格事实可沿用现有的 observation contract、candidate/evidence、review 和 published projection 路径。阶段 0 记录时生产没有创建管理员导入批次的管理 API。现有 `/api/observations` 是受 feature flag 控制的扩展观测入口，只接收允许的扩展来源，不能代替管理员导入入口。管理员 observation API 提供队列读取和批次决策。
 
 该边界与当前观察契约和发布工作流一致：数据源只提供候选与线索，官网价格页是最终价格口径，未经人工确认的变化不能自动公开。公共页面始终读取审核发布后的投影。[观察契约设计](2026-05-26-all-api-hub-observation-contract-design.md) [发布工作流设计](2026-05-24-ai-api-directory-publishing-workflow-design.md) [导入 API](../../../src/app/api/observations/route.ts) [管理队列 API](../../../src/app/api/admin/observations/route.ts)
 
@@ -76,9 +76,9 @@
 
 ### 通用 job runner 写入边界
 
-当前 `/api/admin/observations` 仅 `GET`，现有决策 API 负责审批/拒绝，生产没有创建管理员导入批次的 HTTP 路由。现有公开 `/api/observations` 的 POST 只接受允许的 All API Hub extension source，不开放 `admin_import`。
+现有 `/api/admin/observations` 队列 API 提供 `GET`，决策 API 负责审批/拒绝。本次实现另增受管理员 Bearer 认证的 `POST /api/admin/observations/batches`，供人工管理员导入创建待审核批次。现有公开 `/api/observations` 的 POST 仍只接受允许的 All API Hub extension source，不开放 `admin_import`。
 
-后续使用 Compose 管理的通用后台 job runner，价格刷新是它的第一个 job。job 在 server-only application/service 层组装并校验 `ObservationBatch`，调用现有 `observationStore().appendBatch()`，让同一 schema、mapper、事务、content hash 和候选/证据写入路径继续生效。此内部调用只创建 pending batch，不新增 admin batch-create API，也不允许 job 调用审核或 publish 决策。管理员仍通过现有队列审阅和决策。
+Compose 管理的通用后台 job runner 通过 server-only observation intake service 组装并校验 `ObservationBatch`，再调用现有 `observationStore().appendBatch()`，让同一 schema、mapper、事务、content hash 和候选/证据写入路径继续生效。内部调用只创建 pending batch，和人工管理员导入使用的 HTTP API 相互独立。任务注册层只暴露观察读取与待审批次写入能力，不提供审核或 publish 决策。
 
 通用 runner 为每个任务提供 schedule registry、run ID、lease/互斥、幂等键、运行历史、超时/重试策略、结构化错误和暂停开关。用 Postgres advisory lock 或 durable run lease 防止多副本重复执行；运行记录至少保存 job name、计划/实际开始时间、状态、attempt、输入快照版本、batch IDs、完成时间和错误类别。worker 不直接写业务表，不绕过 `ObservationStore` 或 review lifecycle。未来增加站点检查、模型目录同步等 job 时复用 runner 的调度和观测边界。
 
@@ -148,7 +148,7 @@
 | 源 | 当前 64 行中的匹配 | 当前值核对与主要缺口 |
 | --- | ---: | --- |
 | models.dev `api.json?type=all` | 26/64 | 提供 USD/M token 候选价。18 条 USD 可对照的 input/output 中 16 条与 baseline 相同、2 条 DeepSeek 值不同。8 条已匹配的人民币价不能与 USD 数字直接比较。按 provider alias 另有 13 条源内有提供方但无该 route ID，25 条未找到映射后的 provider alias。 |
-| LiteLLM model price map | 18/64 | 2 条出现多个 provider-scoped ID 候选，矩阵标记为歧义。可比到 USD baseline 的条目中 15 条 input/output 相同；人民币价不能直接比较，且源 JSON 行本身未声明 currency。另 15 条 provider alias 存在但没有 route ID，31 条没有映射后的 provider alias。 |
+| LiteLLM model price map | 18/64 | 2 条 DeepSeek 记录出现多个 provider-scoped ID 候选，矩阵标记为歧义且没有价格值参与比较。另有 13 条 USD baseline 记录含可比较的源价格，input/output 数值经十进制精度归一后相同。人民币价不能直接比较，且源 JSON 行本身未声明 currency。另 15 条 provider alias 存在但没有 route ID，31 条没有映射后的 provider alias。 |
 | OpenRouter `GET /api/v1/models` | 18/64 | 468 个平台 model ID 的一次性快照中有 18 个模型 ID 匹配。其 pricing 是 OpenRouter 平台价格，19 个目标站点均不是 OpenRouter，因此全部只算平台信号、不当作目标站点价格；其中 6 条目标 baseline 为人民币。16 条 provider alias 存在但没有 route ID，30 条没有映射后的 provider alias。 |
 | llm-prices | 5/64 | 命中 OpenAI 1 条、Anthropic 3 条、Google Gemini 1 条；这 5 条与 baseline 的 USD input/output 数值相同。目录本次含 165 个模型记录，另外 4 条 provider alias 存在但无 route ID，55 条没有映射后的 provider alias。矩阵包含该源值，适用 CC BY 4.0 署名要求。 |
 
@@ -190,5 +190,3 @@
 - OpenRouter：[模型列表 API 文档](https://openrouter.ai/docs/api/api-reference/models/get-models)，[服务条款第 2 节](https://openrouter.ai/terms)。
 - llm-prices：[README](https://github.com/ProdMoh/llm-prices)，[数据 LICENSE](https://github.com/ProdMoh/llm-prices/blob/main/LICENSE)，[价格 schema](https://github.com/ProdMoh/llm-prices/blob/main/schema/prices.schema.json)。
 - 仓库本地依据：[Observation intake 文档](../../observations.md)，[schema](../../../src/contracts/import/observation.ts)，[公开 observation route](../../../src/app/api/observations/route.ts)，[admin queue route](../../../src/app/api/admin/observations/route.ts)，[admin decision route](../../../src/app/api/admin/observations/%5BbatchId%5D/decision/route.ts)，[app/Postgres Compose 栈](../../../compose.yaml)，[VPS Compose 栈](../../../deploy/compose.vps-1panel.yaml)，[发布工作流设计](2026-05-24-ai-api-directory-publishing-workflow-design.md)。
-
-\n
