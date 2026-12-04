@@ -64,5 +64,19 @@ services:
     ports:
       - "127.0.0.1:3210:3000"
 
+  jobs:
+    image: "${APP_IMAGE:-ghcr.io/qixing-jk/ai-api-directory}:${APP_TAG:?Set APP_TAG in .env}"
+    pull_policy: always
+    command: ["node", "scripts/jobs.mjs"]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-directory}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-directory}
+      JOBS_POLL_INTERVAL_MS: ${JOBS_POLL_INTERVAL_MS:-15000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
   postgres-data:
