@@ -11,8 +11,8 @@ const jobs = getRegisteredJobs();
 const jobsByName = new Map(jobs.map((job) => [job.name, job]));
 const sql = postgres(connectionString, { max: 5, prepare: false });
 const pollIntervalMs = Number(process.env.JOBS_POLL_INTERVAL_MS ?? 15_000);
-if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 1_000) {
-  throw new Error("JOBS_POLL_INTERVAL_MS must be an integer of at least 1000");
+if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 1_000 || pollIntervalMs > 2_147_483_647) {
+  throw new Error("JOBS_POLL_INTERVAL_MS must be an integer between 1000 and 2147483647");
 }
 let tickInProgress = false;
 

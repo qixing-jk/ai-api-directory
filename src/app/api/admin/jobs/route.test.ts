@@ -156,7 +156,7 @@ describe("admin scheduler API", () => {
     const missingPause = await POST(new Request(url, {
       method: "POST",
       headers,
-      body: JSON.stringify({ action: "pause", jobName: "missing-job" }),
+      body: JSON.stringify({ action: "pause", jobName: "pricing-refresh" }),
     }));
     expect(missingPause.status).toBe(404);
 
