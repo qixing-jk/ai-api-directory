@@ -57,29 +57,29 @@ describe("public directory presentation", () => {
     navigation.query = "";
     window.history.replaceState(null, "", "/en");
   });
-  it("renders the eight published services with honest verification and compatibility", async () => {
+  it("renders the four published official model providers with honest verification and compatibility", async () => {
     const model = await readDirectoryViewModel("en");
     render(
       <NextIntlClientProvider locale="en" messages={en}>
         <DirectoryBrowser model={model} locale="en" />
       </NextIntlClientProvider>,
     );
-    expect(screen.getAllByTestId(ids.row)).toHaveLength(8);
+    expect(screen.getAllByTestId(ids.row)).toHaveLength(4);
     expect(screen.getByTestId(ids.detail("openai"))).toHaveAttribute(
       "href",
       "/en/sites/openai",
     );
-    expect(screen.getByTestId(ids.detail("groq"))).toBeVisible();
+    expect(screen.getByTestId(ids.detail("google-gemini"))).toBeVisible();
     expect(
       within(screen.getByTestId(ids.results)).getAllByText("Bookmark only"),
-    ).toHaveLength(8);
+    ).toHaveLength(4);
     expect(screen.getAllByText("Official docs · not API tested")).toHaveLength(
-      8,
+      4,
     );
   });
 
   it("combines keyword, category and Hub filters from the URL", async () => {
-    navigation.query = "q=GROQ&type=inference_platform&hub=bookmark_only";
+    navigation.query = "q=GEMINI&type=model_provider&hub=bookmark_only";
     render(
       <NextIntlClientProvider locale="en" messages={en}>
         <DirectoryBrowser
@@ -89,12 +89,12 @@ describe("public directory presentation", () => {
       </NextIntlClientProvider>,
     );
     expect(screen.getAllByTestId(ids.row)).toHaveLength(1);
-    expect(screen.getByTestId(ids.detail("groq"))).toBeVisible();
-    expect(screen.getByTestId(ids.search)).toHaveValue("GROQ");
+    expect(screen.getByTestId(ids.detail("google-gemini"))).toBeVisible();
+    expect(screen.getByTestId(ids.search)).toHaveValue("GEMINI");
   });
 
   it("shows the same filtered services in comparison view with their API paths", async () => {
-    navigation.query = "q=groq&view=table";
+    navigation.query = "q=google-gemini&view=table";
     render(
       <NextIntlClientProvider locale="en" messages={en}>
         <DirectoryBrowser
@@ -105,9 +105,9 @@ describe("public directory presentation", () => {
     );
     const table = screen.getByRole("table");
     expect(within(table).getAllByTestId(ids.row)).toHaveLength(1);
-    expect(within(table).getByTestId(ids.detail("groq"))).toBeVisible();
+    expect(within(table).getByTestId(ids.detail("google-gemini"))).toBeVisible();
     expect(
-      within(table).getByText("https://api.groq.com/openai/v1"),
+      within(table).getByText("https://generativelanguage.googleapis.com/v1beta/openai"),
     ).toBeVisible();
     expect(screen.getByRole("tab", { selected: true })).toHaveAttribute(
       "data-testid",
@@ -192,7 +192,7 @@ describe("public directory presentation", () => {
   });
 
   it("shows full endpoint paths, reviewed sources and a single-site export on detail", async () => {
-    const model = await readSiteDetailViewModel("en", "groq");
+    const model = await readSiteDetailViewModel("en", "google-gemini");
     expect(model).toBeDefined();
     render(
       <NextIntlClientProvider locale="en" messages={en}>
@@ -201,14 +201,14 @@ describe("public directory presentation", () => {
     );
     expect(screen.getByTestId(ids.endpoint("api"))).toHaveAttribute(
       "href",
-      "https://api.groq.com/openai/v1",
+      "https://generativelanguage.googleapis.com/v1beta/openai",
     );
     expect(
-      screen.getByRole("link", { name: /console.groq.com\/docs\/openai/ }),
+      screen.getByRole("link", { name: /ai.google.dev\/gemini-api\/docs\/openai/ }),
     ).toBeVisible();
     expect(JSON.parse(model!.importJson)).toMatchObject({
       schemaVersion: "1",
-      sites: [{ slug: "groq", apiBaseUrl: "https://api.groq.com/openai/v1" }],
+      sites: [{ slug: "google-gemini", apiBaseUrl: "https://generativelanguage.googleapis.com/v1beta/openai" }],
     });
     expect(await readSiteDetailViewModel("en", "unpublished-site")).toBeNull();
   });
@@ -325,7 +325,7 @@ describe("public directory presentation", () => {
   });
 
   it("shows protocol evidence separately from recorded All API Hub support", async () => {
-    const model = await readSiteDetailViewModel("en", "openrouter");
+    const model = await readSiteDetailViewModel("en", "deepseek");
     render(
       <NextIntlClientProvider locale="en" messages={en}>
         <SiteDetail model={model!} locale="en" />
@@ -335,7 +335,7 @@ describe("public directory presentation", () => {
       "OpenAI-compatible",
     );
     const matrix = within(screen.getByTestId(ids.integration));
-    expect(matrix.getByText("openrouter")).toBeVisible();
+    expect(matrix.getByText("unknown")).toBeVisible();
     expect(matrix.getByText("none")).toBeVisible();
     expect(matrix.getByText("Bookmark only")).toBeVisible();
     expect(

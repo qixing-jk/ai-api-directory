@@ -92,7 +92,9 @@ export function ThemeToggle() {
   const activeThemeLabel = tTheme(activeOption.value);
 
   return (
-    <DropdownMenu>
+    // Non-modal for the same reason as the locale menu: applying aria-hidden to
+    // the page while it is open can mutate nodes that are still hydrating.
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"

@@ -66,7 +66,7 @@ export const curatedDirectoryRecords: readonly CuratedDirectoryRecord[] = [
     },
   },
   {
-    publicationStatus: "published",
+    publicationStatus: "withdrawn",
     sources: ["https://openrouter.ai/docs/quickstart"],
     site: {
       slug: "openrouter",
@@ -98,7 +98,7 @@ export const curatedDirectoryRecords: readonly CuratedDirectoryRecord[] = [
     },
   },
   {
-    publicationStatus: "published",
+    publicationStatus: "withdrawn",
     sources: ["https://docs.siliconflow.cn/docs/userguide/quickstart"],
     site: {
       slug: "siliconflow",
@@ -115,7 +115,7 @@ export const curatedDirectoryRecords: readonly CuratedDirectoryRecord[] = [
     },
   },
   {
-    publicationStatus: "published",
+    publicationStatus: "withdrawn",
     sources: ["https://console.groq.com/docs/openai"],
     site: {
       slug: "groq",
@@ -132,7 +132,7 @@ export const curatedDirectoryRecords: readonly CuratedDirectoryRecord[] = [
     },
   },
   {
-    publicationStatus: "published",
+    publicationStatus: "withdrawn",
     sources: ["https://docs.together.ai/docs/inference/openai-compatibility"],
     site: {
       slug: "together-ai",

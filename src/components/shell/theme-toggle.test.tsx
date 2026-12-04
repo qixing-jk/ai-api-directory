@@ -56,6 +56,25 @@ describe("ThemeToggle", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(true);
   });
 
+  it("opens without hiding page content from assistive technology", async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <main data-testid="page-content">Page content</main>
+        <ThemeToggle />
+      </div>,
+    );
+
+    await user.click(screen.getByTestId(shellTestIds.themeMenuTrigger));
+    expect(await screen.findByRole("menu")).toBeTruthy();
+    // Opening a shell menu while the page is still hydrating must not mutate
+    // server-rendered nodes with aria-hidden.
+    expect(
+      screen.getByTestId("page-content").closest('[aria-hidden="true"]'),
+    ).toBeNull();
+    expect(document.querySelector('[data-aria-hidden="true"]')).toBeNull();
+  });
+
   it("guards arbitrary menu values before applying a theme", () => {
     expect(isThemePreference("light")).toBe(true);
     expect(isThemePreference("dark")).toBe(true);

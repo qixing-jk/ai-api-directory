@@ -24,20 +24,25 @@ describe("GET /api/directory", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("exports all entries and supports combined filters and empty matches", async () => {
+  it("exports only official model providers and supports combined filters and empty matches", async () => {
     const all = await GET(new Request("https://directory.test/api/directory"));
-    expect((await all.json()).sites).toHaveLength(8);
+    expect(all.status).toBe(200);
+    expect(
+      (await all.json()).sites.map((site: { slug: string }) => site.slug).sort(),
+    ).toEqual(["anthropic", "deepseek", "google-gemini", "openai"]);
     const filtered = await GET(
       new Request(
-        "https://directory.test/api/directory?category=api_aggregator",
+        "https://directory.test/api/directory?slug=openai&category=model_provider",
       ),
     );
     expect(
       (await filtered.json()).sites.map((site: { slug: string }) => site.slug),
-    ).toEqual(["openrouter"]);
+    ).toEqual(["openai"]);
     for (const query of [
       "slug=no-such-service",
-      "slug=openrouter&category=model_provider",
+      "slug=openai&category=api_aggregator",
+      "category=api_aggregator",
+      "category=inference_platform",
     ]) {
       const response = await GET(
         new Request(`https://directory.test/api/directory?${query}`),
@@ -46,6 +51,17 @@ describe("GET /api/directory", () => {
       expect((await response.json()).sites).toEqual([]);
     }
   });
+
+  it.each(["openrouter", "siliconflow", "groq", "together-ai"])(
+    "returns an empty public export for withdrawn service %s",
+    async (slug) => {
+      const response = await GET(
+        new Request(`https://directory.test/api/directory?slug=${slug}`),
+      );
+      expect(response.status).toBe(200);
+      expect((await response.json()).sites).toEqual([]);
+    },
+  );
 
   it.each([
     "category=invalid",

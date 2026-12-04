@@ -23,7 +23,7 @@ test("builds a comparison from an empty workspace through one and two sites", as
   await page.goto("/en/compare");
   await expect(page.getByTestId(ids.workspaceEmpty)).toBeVisible();
   await expect(page.getByTestId(ids.slotPickerTrigger(0))).toBeVisible();
-  const preset = page.getByTestId(ids.preset(["openai", "siliconflow"]));
+  const preset = page.getByTestId(ids.preset(["openai", "google-gemini"]));
   await expect(preset).toBeVisible();
   await expect(preset).toContainText("1 shared model");
   await expect(page.getByTestId(ids.slotSearch(0))).toBeFocused();
@@ -66,10 +66,10 @@ test("builds a comparison from an empty workspace through one and two sites", as
   });
   await page.getByTestId(ids.slotPickerTrigger(1)).click();
   await expect(page.getByTestId(ids.slotSearch(1))).toBeFocused();
-  await page.getByTestId(ids.slotSearch(1)).fill("silicon");
-  await page.getByTestId(ids.slotOption(1, "siliconflow")).click();
-  await expect(page).toHaveURL(/\/en\/compare\?sites=openai,siliconflow$/);
-  await expect(desktop.getByTestId(ids.siteColumn("siliconflow"))).toBeVisible();
+  await page.getByTestId(ids.slotSearch(1)).fill("google");
+  await page.getByTestId(ids.slotOption(1, "google-gemini")).click();
+  await expect(page).toHaveURL(/\/en\/compare\?sites=openai,google-gemini$/);
+  await expect(desktop.getByTestId(ids.siteColumn("google-gemini"))).toBeVisible();
   await expect(page.getByTestId(ids.oneSiteGuide)).toHaveCount(0);
   await expect(page.getByTestId(ids.diffToggle)).toHaveAttribute(
     "aria-checked",
@@ -92,12 +92,12 @@ test("builds a comparison from an empty workspace through one and two sites", as
 test("swaps, reorders and removes columns without leaving the workspace", async ({
   page,
 }) => {
-  await page.goto("/en/compare?sites=openai,siliconflow,groq");
+  await page.goto("/en/compare?sites=openai,google-gemini,anthropic");
   await expect(page.getByTestId(ids.slot(0))).toContainText("OpenAI");
 
   await page.getByTestId(ids.slotMoveRight(0)).click();
-  await expect(page).toHaveURL(/sites=siliconflow,openai,groq/);
-  await expect(page.getByTestId(ids.slot(0))).toContainText("SiliconFlow");
+  await expect(page).toHaveURL(/sites=google-gemini,openai,anthropic/);
+  await expect(page.getByTestId(ids.slot(0))).toContainText("Google Gemini");
   await expect(page.getByTestId(ids.slotMoveLeft(0))).toBeDisabled();
   await expect(page.getByTestId(ids.slotMoveRight(2))).toBeDisabled();
 
@@ -105,39 +105,36 @@ test("swaps, reorders and removes columns without leaving the workspace", async 
   await expect(page.getByTestId(ids.slotSearch(0))).toBeFocused();
   await page.getByTestId(ids.slotSearch(0)).fill("deepseek");
   await page.getByTestId(ids.slotOption(0, "deepseek")).click();
-  await expect(page).toHaveURL(/sites=deepseek,openai,groq/);
+  await expect(page).toHaveURL(/sites=deepseek,openai,anthropic/);
   await expect(page.getByTestId(ids.slot(0))).toContainText("DeepSeek");
 
   await page.getByTestId(ids.slotRemove(0)).click();
-  await expect(page).toHaveURL(/sites=openai,groq$/);
+  await expect(page).toHaveURL(/sites=openai,anthropic$/);
   await expect(page.getByTestId(ids.slot(0))).toContainText("OpenAI");
   await expect(page.getByTestId(ids.siteColumn("deepseek"))).toHaveCount(0);
 });
 
-test("stops at four columns and explains truncated links", async ({ page }) => {
-  await page.goto("/en/compare?sites=openai,siliconflow,groq,deepseek");
+test("shows every official model provider in the four comparison columns", async ({ page }) => {
+  await page.goto("/en/compare?sites=openai,google-gemini,anthropic,deepseek");
   await expect(page.getByTestId(ids.slot(3))).toBeVisible();
   await expect(page.getByTestId(ids.slotPickerTrigger(4))).toHaveCount(0);
   await expect(page.getByTestId(ids.diffToggle)).toBeVisible();
 
-  await page.goto(
-    "/en/compare?sites=openai,groq,siliconflow,deepseek,anthropic",
-  );
-  await expect(page).toHaveURL(/sites=openai,groq,siliconflow,deepseek$/);
-  await expect(page.getByTestId(ids.notice).first()).toContainText(
+  await page.goto("/en/compare?sites=openai,anthropic,google-gemini,deepseek");
+  await expect(page.getByTestId(ids.slot(3))).toContainText("DeepSeek");
+  await expect(page.getByTestId(ids.notice).first()).not.toContainText(
     "up to 4 sites",
   );
-  await expect(page.getByTestId(ids.mobileSiteColumn("deepseek"))).toHaveCount(0);
 });
 
 test("keeps 390px slot pickers inside the viewport and mobile imports compact", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/en/compare?sites=openai,siliconflow");
+  await page.goto("/en/compare?sites=openai,google-gemini");
   await expect(page.getByTestId(ids.slot(1))).toContainText("1 model · 1 comparable");
 
-  const category = page.getByTestId(ids.slot(1)).getByText("Inference platform");
+  const category = page.getByTestId(ids.slot(1)).getByText("Model provider");
   const stat = page.getByTestId(ids.slot(1)).getByText(/1 model · 1 comparable/);
   await expect(category).toBeVisible();
   await expect(stat).toBeVisible();
@@ -181,11 +178,11 @@ test("keeps 390px slot pickers inside the viewport and mobile imports compact", 
 test("redirects the retired directory selection link into the workspace", async ({
   page,
 }) => {
-  await page.goto("/en?select=1&sites=openai,groq");
-  await expect(page).toHaveURL(/\/en\/compare\?sites=openai,groq$/);
+  await page.goto("/en?select=1&sites=openai,anthropic");
+  await expect(page).toHaveURL(/\/en\/compare\?sites=openai,anthropic$/);
   await expect(page.getByTestId(ids.page)).toBeVisible();
-  await page.goto("/en?sites=siliconflow");
-  await expect(page).toHaveURL(/\/en\/compare\?sites=siliconflow$/);
+  await page.goto("/en?sites=google-gemini");
+  await expect(page).toHaveURL(/\/en\/compare\?sites=google-gemini$/);
 });
 
 test("links the directory, site detail and model page directly into the workspace", async ({
@@ -212,17 +209,17 @@ test("links the directory, site detail and model page directly into the workspac
   const compareLink = page.getByRole("link", { name: /Compare 2 sites/ }).first();
   await expect(compareLink).toHaveAttribute(
     "href",
-    /\/en\/compare\?sites=openai(%2C|,)siliconflow$/,
+    /\/en\/compare\?sites=openai(%2C|,)google-gemini$/,
   );
   await compareLink.click();
-  await expect(page).toHaveURL(/\/en\/compare\?sites=openai,siliconflow$/);
-  await expect(page.getByTestId(ids.slot(1))).toContainText("SiliconFlow");
+  await expect(page).toHaveURL(/\/en\/compare\?sites=openai,google-gemini$/);
+  await expect(page.getByTestId(ids.slot(1))).toContainText("Google Gemini");
 });
 
 test("collapses identical groups, exposes hints and searches model coverage", async ({
   page,
 }) => {
-  await page.goto("/en/compare?sites=openai,siliconflow,groq&diff=1");
+  await page.goto("/en/compare?sites=openai,google-gemini,anthropic&diff=1");
   const desktop = page.getByTestId(ids.desktopMatrix);
   await expect(
     desktop.getByRole("rowheader", { name: /All API Hub support/ }),
@@ -260,7 +257,7 @@ test("collapses identical groups, exposes hints and searches model coverage", as
 test("renders published coverage with isolated currencies and honest missing states", async ({
   page,
 }) => {
-  await page.goto("/en/compare?sites=openai,siliconflow,groq");
+  await page.goto("/en/compare?sites=openai,google-gemini,anthropic");
   await expect(page.getByTestId(ids.notice).last()).toContainText(
     "No conversion or cross-currency ranking is applied",
   );
@@ -270,7 +267,7 @@ test("renders published coverage with isolated currencies and honest missing sta
     coverage.getByTestId(ids.coverageCell("openai", "mixed-currency-model")).first(),
   ).toContainText("$0.40");
   await expect(
-    coverage.getByTestId(ids.coverageCell("siliconflow", "mixed-currency-model")).first(),
+    coverage.getByTestId(ids.coverageCell("google-gemini", "mixed-currency-model")).first(),
   ).toContainText("2.80");
   await expect(
     coverage.getByTestId(ids.coverageCell("openai", "request-priced")).first(),
@@ -279,7 +276,7 @@ test("renders published coverage with isolated currencies and honest missing sta
     coverage.getByTestId(ids.coverageCell("openai", "gpt-no-price")).first(),
   ).toContainText("No public price");
   await expect(
-    coverage.getByTestId(ids.coverageCell("groq", "gpt-4-1-mini")).first(),
+    coverage.getByTestId(ids.coverageCell("anthropic", "gpt-4-1-mini")).first(),
   ).toContainText("Not offered");
   await expect(coverage).not.toContainText("Lowest");
   await coverage.getByTestId(ids.coverageShared).click();
@@ -290,7 +287,7 @@ test("exports the selected public data and still serves links without JavaScript
   page,
   context,
 }) => {
-  await page.goto("/en/compare?sites=openai,siliconflow");
+  await page.goto("/en/compare?sites=openai,google-gemini");
   const download = page.getByTestId(ids.download);
   await expect(download).toHaveAttribute(
     "download",
@@ -301,7 +298,7 @@ test("exports the selected public data and still serves links without JavaScript
   const downloaded = JSON.parse(decodeURIComponent(dataUri!.split(",")[1]!));
   expect(downloaded.sites.map(({ slug }: { slug: string }) => slug)).toEqual([
     "openai",
-    "siliconflow",
+    "google-gemini",
   ]);
 
   const noJsContext = await context.browser()!.newContext({
@@ -310,7 +307,7 @@ test("exports the selected public data and still serves links without JavaScript
   });
   const noJs = await noJsContext.newPage();
   await noJs.goto(
-    new URL("/en/compare?sites=openai,siliconflow&diff=1", page.url()).toString(),
+    new URL("/en/compare?sites=openai,google-gemini&diff=1", page.url()).toString(),
   );
   await expect(noJs.getByTestId(ids.mobileMatrix)).toBeAttached();
   await expect(
@@ -328,14 +325,14 @@ test("exports the selected public data and still serves links without JavaScript
 test("captures light, dark, localized and 390px two-site focus states", async ({
   page,
 }) => {
-  await page.goto("/en/compare?sites=openai,siliconflow");
+  await page.goto("/en/compare?sites=openai,google-gemini");
   await expect(page.getByTestId(ids.page)).toBeVisible();
   await page.screenshot({
     path: join(report, "compare-2-sites-light.png"),
     fullPage: true,
     animations: "disabled",
   });
-  await page.goto("/en/compare?sites=openai,siliconflow,groq");
+  await page.goto("/en/compare?sites=openai,google-gemini,anthropic");
   await expect(page.getByTestId(ids.summary)).toBeVisible();
   await page.screenshot({
     path: join(report, "compare-3-sites-light.png"),
@@ -344,10 +341,10 @@ test("captures light, dark, localized and 390px two-site focus states", async ({
   });
   await page.locator("html").evaluate((element) => element.classList.add("dark"));
   await page.goto(
-    "/en/compare?sites=openai,siliconflow,groq,anthropic",
+    "/en/compare?sites=openai,google-gemini,anthropic,deepseek",
   );
   await expect(page.getByTestId(ids.page)).toBeVisible();
-  await expect(page.getByTestId(ids.slot(3))).toContainText("Anthropic");
+  await expect(page.getByTestId(ids.slot(3))).toContainText("DeepSeek");
   await page.locator("html").evaluate((element) => element.classList.add("dark"));
   await page.screenshot({
     path: join(report, "compare-4-sites-dark.png"),
@@ -367,7 +364,7 @@ test("captures light, dark, localized and 390px two-site focus states", async ({
   });
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/en/compare?sites=openai,siliconflow,groq");
+  await page.goto("/en/compare?sites=openai,google-gemini,anthropic");
   await expect(page.getByTestId(ids.mobileMatrix)).toBeVisible();
   await expect(page.getByTestId(ids.mobilePairBar)).toBeVisible();
   await expectMobileFit(page);
@@ -378,8 +375,8 @@ test("captures light, dark, localized and 390px two-site focus states", async ({
     animations: "disabled",
   });
   await page.getByTestId(ids.pairTrigger(0)).click();
-  await page.getByTestId(ids.pairOption(0, "groq")).click();
-  await expect(page.getByTestId(ids.mobileSiteColumn("groq"))).toBeVisible();
+  await page.getByTestId(ids.pairOption(0, "anthropic")).click();
+  await expect(page.getByTestId(ids.mobileSiteColumn("anthropic"))).toBeVisible();
   await expect(page.getByTestId(ids.mobileSiteColumn("openai"))).toHaveCount(0);
   await page.locator("html").evaluate((element) => element.classList.add("dark"));
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -438,14 +435,14 @@ test("labels matching-currency lowest prices and expands the complete coverage s
       });
     }
     await writeDirectoryFixture();
-    await page.goto("/en/compare?sites=openai,siliconflow");
+    await page.goto("/en/compare?sites=openai,google-gemini");
     const coverage = page.getByTestId(ids.coverageSection);
     await expect(coverage.getByTestId(ids.coverageShowMore)).toBeVisible();
     await coverage.getByTestId(ids.coverageShowMore).click();
     expect(
       await coverage.locator("table").getByTestId(ids.coverageRow).count(),
     ).toBeGreaterThan(60);
-    await page.goto("/en/compare?sites=openai,siliconflow,groq,deepseek");
+    await page.goto("/en/compare?sites=openai,google-gemini,anthropic,deepseek");
     await expect(page.getByTestId(ids.coverageSection)).toContainText("Lowest");
     await page.waitForLoadState("networkidle");
     await expect(page.getByTestId(ids.coverageSection)).toContainText("Lowest");

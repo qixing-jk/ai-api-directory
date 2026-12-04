@@ -4,7 +4,7 @@ import { readPublicDirectory } from "./read";
 import { curatedDirectoryRecords } from "./curated";
 
 describe("curated public directory", () => {
-  it("reads eight documented real services through the public contract", () => {
+  it("reads four official model providers through the public contract", () => {
     const directory = readPublicDirectory();
     expect(publicDirectoryExportDtoSchema.safeParse(directory).success).toBe(
       true,
@@ -13,11 +13,7 @@ describe("curated public directory", () => {
       "anthropic",
       "deepseek",
       "google-gemini",
-      "groq",
       "openai",
-      "openrouter",
-      "siliconflow",
-      "together-ai",
     ]);
     expect(
       directory.sites.every(
@@ -28,27 +24,34 @@ describe("curated public directory", () => {
       /synthetic|apiKey|adminNotes|sources|publicationStatus/i,
     );
     expect(
-      directory.sites.find((site) => site.slug === "groq")?.apiBaseUrl,
-    ).toBe("https://api.groq.com/openai/v1");
+      directory.sites.find((site) => site.slug === "google-gemini")?.apiBaseUrl,
+    ).toBe("https://generativelanguage.googleapis.com/v1beta/openai");
   });
 
   it("filters by slug and category together without broadening empty results", () => {
     expect(
-      readPublicDirectory({ slug: "openrouter" }).sites.map(
+      readPublicDirectory({ slug: "openai" }).sites.map(
         (site) => site.slug,
       ),
-    ).toEqual(["openrouter"]);
+    ).toEqual(["openai"]);
     expect(
-      readPublicDirectory({ category: "api_aggregator" }).sites.map(
+      readPublicDirectory({ slug: "openai", category: "model_provider" }).sites.map(
         (site) => site.slug,
       ),
-    ).toEqual(["openrouter"]);
+    ).toEqual(["openai"]);
     expect(
-      readPublicDirectory({ slug: "openrouter", category: "model_provider" })
+      readPublicDirectory({ slug: "openai", category: "api_aggregator" })
         .sites,
     ).toEqual([]);
     expect(readPublicDirectory({ slug: "missing-provider" }).sites).toEqual([]);
   });
+
+  it.each(["openrouter", "siliconflow", "groq", "together-ai"])(
+    "excludes withdrawn service %s from filtered exports",
+    (slug) => {
+      expect(readPublicDirectory({ slug }).sites).toEqual([]);
+    },
+  );
 
   it("only publishes validated published records and detaches output from source data", () => {
     const source = [

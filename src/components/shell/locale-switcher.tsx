@@ -43,7 +43,10 @@ export function LocaleSwitcher({
   const label = t("language");
 
   return (
-    <DropdownMenu>
+    // Non-modal: a navigation menu must not apply aria-hidden to the page while
+    // it is open. Doing so during hydration mutates server-rendered nodes that
+    // React has not hydrated yet and triggers a hydration mismatch.
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
