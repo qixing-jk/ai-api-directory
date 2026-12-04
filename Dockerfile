@@ -56,6 +56,8 @@ COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/jobs ./.next/jobs
 # The separately compiled worker keeps the postgres client as a runtime dependency.
 COPY --from=builder --chown=node:node /app/node_modules/postgres ./node_modules/postgres
+COPY --from=builder --chown=node:node /app/node_modules/drizzle-orm ./node_modules/drizzle-orm
+COPY --from=builder --chown=node:node /app/node_modules/zod ./node_modules/zod
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
